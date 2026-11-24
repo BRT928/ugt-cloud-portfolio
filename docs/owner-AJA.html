@@ -13,11 +13,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="assets/site.css"/>
+<script>(function(){try{if(localStorage.getItem("ugt-rail-collapsed")==="1")document.documentElement.classList.add("rail-collapsed");}catch(e){}})();</script>
 
 </head>
 <body>
 <div class="app">
   <aside class="rail">
+    <button type="button" class="rail-toggle" data-rail-toggle aria-expanded="true" aria-controls="rail-panel" title="Hide sidebar" aria-label="Hide sidebar">
+      <svg class="rail-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M10.5 3.5 6 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="rail-panel" id="rail-panel">
     <a class="brand" href="index.html" aria-label="UGT Cloud Portfolio — overview">
       <picture>
         <source type="image/webp" srcset="assets/logo-344.webp 2x, assets/logo-516.webp 3x"/>
@@ -32,6 +39,7 @@
       <div class="hint">products in the 2026 register</div>
       <a class="hint" href="internal-projects.html">4 internal projects</a>
       <div class="updated">Data last updated<br/>19 Nov 2026, 15:00 GET</div>
+    </div>
     </div>
   </aside>
   <div>
@@ -526,6 +534,31 @@ Colocation</td><td>—</td></tr>
   window.addEventListener("resize", function () {
     if (window.innerWidth > 960 && nav.classList.contains("open")) setOpen(false);
   });
+})();
+(function () {
+  var KEY = "ugt-rail-collapsed";
+  var toggle = document.querySelector("[data-rail-toggle]");
+  if (!toggle) return;
+  var mq = window.matchMedia("(max-width: 960px)");
+  function collapsedWanted() {
+    try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+  }
+  function apply(collapsed) {
+    var on = collapsed && !mq.matches;
+    document.documentElement.classList.toggle("rail-collapsed", on);
+    toggle.setAttribute("aria-expanded", on ? "false" : "true");
+    toggle.setAttribute("title", on ? "Show sidebar" : "Hide sidebar");
+    toggle.setAttribute("aria-label", on ? "Show sidebar" : "Hide sidebar");
+  }
+  apply(collapsedWanted());
+  toggle.addEventListener("click", function () {
+    if (mq.matches) return;
+    var next = !document.documentElement.classList.contains("rail-collapsed");
+    try { localStorage.setItem(KEY, next ? "1" : "0"); } catch (e) {}
+    apply(next);
+  });
+  if (mq.addEventListener) mq.addEventListener("change", function () { apply(collapsedWanted()); });
+  else if (mq.addListener) mq.addListener(function () { apply(collapsedWanted()); });
 })();
 </script>
 

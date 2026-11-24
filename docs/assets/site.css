@@ -17,12 +17,14 @@ body {
 a { color: inherit; }
 .font-display { font-family: Fraunces, Georgia, serif; }
 .app { display: grid; grid-template-columns: 16.5rem 1fr; min-height: 100vh; }
+html.rail-collapsed .app { grid-template-columns: 2.85rem 1fr; }
 /* Mobile nav lives in the top header. Never show it on desktop — nav.side { display:flex }
    would otherwise override the hidden attribute and overlay the page. */
 #mobile-nav { display: none !important; margin-top: 0; }
 @media (max-width: 960px) {
-  .app { grid-template-columns: 1fr; }
+  .app, html.rail-collapsed .app { grid-template-columns: 1fr; }
   aside.rail { display: none !important; }
+  .rail-toggle { display: none !important; }
   .menu-btn { display: inline-flex !important; }
   header.top { flex-wrap: wrap; }
   #mobile-nav { display: none !important; width: 100%; flex: 1 0 100%; padding: .5rem 0 0; }
@@ -31,8 +33,23 @@ a { color: inherit; }
 aside.rail {
   position: sticky; top: 0; height: 100vh; background: var(--rail);
   border-right: 1px solid var(--border); padding: 1.25rem;
-  display: flex; flex-direction: column;
+  display: flex; flex-direction: column; min-width: 0;
 }
+.rail-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.85rem; height: 1.85rem; margin: 0 0 .85rem auto;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  border-radius: 8px; cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.rail-toggle:hover { background: var(--secondary); color: var(--fg); }
+.rail-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail-toggle .rail-chev { display: block; }
+html.rail-collapsed aside.rail {
+  padding: .75rem .4rem; align-items: center; overflow: hidden;
+}
+html.rail-collapsed .rail-toggle { margin: 0; }
+html.rail-collapsed .rail-toggle .rail-chev { transform: rotate(180deg); }
+html.rail-collapsed .rail-panel { display: none; }
 .brand { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; text-decoration: none; color: inherit; padding: .1rem .25rem 0; }
 .brand picture { display: block; line-height: 0; }
 .brand-logo { display: block; width: 172px; max-width: 100%; height: auto; }

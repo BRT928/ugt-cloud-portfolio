@@ -875,12 +875,14 @@ body {
 a { color: inherit; }
 .font-display { font-family: Fraunces, Georgia, serif; }
 .app { display: grid; grid-template-columns: 16.5rem 1fr; min-height: 100vh; }
+html.rail-collapsed .app { grid-template-columns: 2.85rem 1fr; }
 /* Mobile nav lives in the top header. Never show it on desktop — nav.side { display:flex }
    would otherwise override the hidden attribute and overlay the page. */
 #mobile-nav { display: none !important; margin-top: 0; }
 @media (max-width: 960px) {
-  .app { grid-template-columns: 1fr; }
+  .app, html.rail-collapsed .app { grid-template-columns: 1fr; }
   aside.rail { display: none !important; }
+  .rail-toggle { display: none !important; }
   .menu-btn { display: inline-flex !important; }
   header.top { flex-wrap: wrap; }
   #mobile-nav { display: none !important; width: 100%; flex: 1 0 100%; padding: .5rem 0 0; }
@@ -889,8 +891,23 @@ a { color: inherit; }
 aside.rail {
   position: sticky; top: 0; height: 100vh; background: var(--rail);
   border-right: 1px solid var(--border); padding: 1.25rem;
-  display: flex; flex-direction: column;
+  display: flex; flex-direction: column; min-width: 0;
 }
+.rail-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.85rem; height: 1.85rem; margin: 0 0 .85rem auto;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  border-radius: 8px; cursor: pointer; padding: 0; flex-shrink: 0;
+}
+.rail-toggle:hover { background: var(--secondary); color: var(--fg); }
+.rail-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail-toggle .rail-chev { display: block; }
+html.rail-collapsed aside.rail {
+  padding: .75rem .4rem; align-items: center; overflow: hidden;
+}
+html.rail-collapsed .rail-toggle { margin: 0; }
+html.rail-collapsed .rail-toggle .rail-chev { transform: rotate(180deg); }
+html.rail-collapsed .rail-panel { display: none; }
 .brand { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; text-decoration: none; color: inherit; padding: .1rem .25rem 0; }
 .brand picture { display: block; line-height: 0; }
 .brand-logo { display: block; width: 172px; max-width: 100%; height: auto; }
@@ -1585,7 +1602,34 @@ def shell(page: str, title: str, body: str, products: list[dict], updated: str, 
     if (window.innerWidth > 960 && nav.classList.contains("open")) setOpen(false);
   });
 })();
+(function () {
+  var KEY = "ugt-rail-collapsed";
+  var toggle = document.querySelector("[data-rail-toggle]");
+  if (!toggle) return;
+  var mq = window.matchMedia("(max-width: 960px)");
+  function collapsedWanted() {
+    try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+  }
+  function apply(collapsed) {
+    var on = collapsed && !mq.matches;
+    document.documentElement.classList.toggle("rail-collapsed", on);
+    toggle.setAttribute("aria-expanded", on ? "false" : "true");
+    toggle.setAttribute("title", on ? "Show sidebar" : "Hide sidebar");
+    toggle.setAttribute("aria-label", on ? "Show sidebar" : "Hide sidebar");
+  }
+  apply(collapsedWanted());
+  toggle.addEventListener("click", function () {
+    if (mq.matches) return;
+    var next = !document.documentElement.classList.contains("rail-collapsed");
+    try { localStorage.setItem(KEY, next ? "1" : "0"); } catch (e) {}
+    apply(next);
+  });
+  if (mq.addEventListener) mq.addEventListener("change", function () { apply(collapsedWanted()); });
+  else if (mq.addListener) mq.addListener(function () { apply(collapsedWanted()); });
+})();
 </script>
+"""
+    rail_boot = """<script>(function(){try{if(localStorage.getItem("ugt-rail-collapsed")==="1")document.documentElement.classList.add("rail-collapsed");}catch(e){}})();</script>
 """
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1602,11 +1646,17 @@ def shell(page: str, title: str, body: str, products: list[dict], updated: str, 
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="assets/site.css"/>
-{extra_head}
+{rail_boot}{extra_head}
 </head>
 <body>
 <div class="app">
   <aside class="rail">
+    <button type="button" class="rail-toggle" data-rail-toggle aria-expanded="true" aria-controls="rail-panel" title="Hide sidebar" aria-label="Hide sidebar">
+      <svg class="rail-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M10.5 3.5 6 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="rail-panel" id="rail-panel">
     <a class="brand" href="index.html" aria-label="UGT Cloud Portfolio — overview">
       <picture>
         <source type="image/webp" srcset="assets/logo-344.webp 2x, assets/logo-516.webp 3x"/>
@@ -1621,6 +1671,7 @@ def shell(page: str, title: str, body: str, products: list[dict], updated: str, 
       <div class="hint">products in the 2026 register</div>
       {f'<a class="hint" href="internal-projects.html">{len(CURRENT_PROJECTS)} internal project{"s" if len(CURRENT_PROJECTS)!=1 else ""}</a>' if CURRENT_PROJECTS else ""}
       <div class="updated">Data last updated<br/>{esc(updated)}</div>
+    </div>
     </div>
   </aside>
   <div>
