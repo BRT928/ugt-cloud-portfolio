@@ -137,7 +137,7 @@
     }).catch(function (e) {
       login = null;
       try { localStorage.removeItem(TOKEN_KEY); } catch (x) {}
-      $("ed-auth-msg").textContent = "Sign-in failed: " + e.message; $("ed-auth-msg").className = "msg ed-msg-err";
+      if ($("ed-auth-msg")) { $("ed-auth-msg").textContent = "Sign-in failed: " + e.message; $("ed-auth-msg").className = "msg ed-msg-err"; }
     }).then(showAuth);
   }
   if (IS_EDIT) $("ed-signin").addEventListener("click", function () {
