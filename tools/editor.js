@@ -59,11 +59,14 @@
     if (html) m.innerHTML = html; else m.textContent = text;
   }
   function dirtyKeys() { return Object.keys(FILES).filter(function (k) { return ser(data[k]) !== base[k]; }); }
+  function hasPending() { return dirtyKeys().length > 0 || pendingOptionEdits(); }
   function refreshBar() {
     var d = dirtyKeys();
-    $("ed-discard").disabled = !d.length || busy;
-    $("ed-save").disabled = !d.length || busy || !login;
+    var pend = pendingOptionEdits();
+    $("ed-discard").disabled = !(d.length || pend) || busy;
+    $("ed-save").disabled = !(d.length || pend) || busy || !login;
     if (busy) return;
+    if (!d.length && pend) { setMsg("Unsaved changes: renamed option (applied when you Save)" + (login ? "" : " — sign in to save"), "ed-msg-dirty"); return; }
     if (d.length) setMsg("Unsaved changes: " + d.map(function (k) { return FILES[k]; }).join(", ") + (login ? "" : " — sign in to save"), "ed-msg-dirty");
   }
   function changed() { refreshBar(); }
@@ -186,8 +189,10 @@
     data.projects.forEach(function (p, i) { if (!(p.product || "").trim()) errs.push("internal project " + (i + 1) + " has no name"); });
     return errs;
   }
+  $("ed-save").addEventListener("mousedown", function () { flushOptionEdits(); });
   $("ed-save").addEventListener("click", function () {
     if (!login) return;
+    flushOptionEdits();
     var errs = validate();
     if (errs.length) { setMsg("Not saved: " + errs.slice(0, 3).join("; "), "ed-msg-err"); return; }
     var keys = dirtyKeys(); busy = true; refreshBar(); setMsg("Saving…");
@@ -201,15 +206,17 @@
   });
   $("ed-discard").addEventListener("click", function () {
     if (!confirm("Discard all unsaved changes?")) return;
+    Array.prototype.forEach.call(document.querySelectorAll("input.ed-optinput"), function (inp) { inp.value = inp.getAttribute("data-optval"); });
     Object.keys(FILES).forEach(function (k) { data[k] = JSON.parse(base[k]); });
     normaliseOptions();
     render(); refreshBar(); setMsg("Changes discarded.");
   });
-  window.addEventListener("beforeunload", function (e) { if (dirtyKeys().length) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (e) { if (hasPending()) { e.preventDefault(); e.returnValue = ""; } });
 
   // ---------- tabs ----------
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) {
     b.addEventListener("click", function () {
+      flushOptionEdits();
       tab = b.getAttribute("data-tab");
       Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (x) { x.classList.toggle("active", x === b); });
       render();
@@ -483,11 +490,11 @@
       w = el("input", { type: "number", min: "1", step: "1", value: v == null ? "" : v });
       w.addEventListener("input", function () { set(w.value === "" ? null : parseInt(w.value, 10)); });
     } else if (kind === "select") {
-      w = selectWidget(f[4], function () { return rec[key]; }, function (nv) { set(nv); }, rerender, f[5]);
+      w = withEdit(f[4], selectWidget(f[4], function () { return rec[key]; }, function (nv) { set(nv); }, rerender, f[5]), function () { render(); });
     } else if (kind === "multi") {
-      w = multiWidget(f[4], function () { return rec[key] || []; }, function (nv) { set(nv); }, rerender);
+      w = withEdit(f[4], multiWidget(f[4], function () { return rec[key] || []; }, function (nv) { set(nv); }, rerender), function () { render(); });
     } else if (kind === "where") {
-      w = whereWidget(rec, rerender);
+      w = withEdit("whereUsed", whereWidget(rec, rerender), function () { render(); });
     } else if (kind === "quarter") {
       w = quarterPicker(function () { return rec[key]; }, function (nv) { set(nv); }, rerender);
     } else if (kind === "lines") {
@@ -625,7 +632,7 @@
               var lab;
               function rr() { lab.replaceWith(mk()); }
               function mk() {
-                var ww = selectWidget(c[3], function () { return row[c[0]]; }, function (nv) { row[c[0]] = nv || ""; changed(); }, rr);
+                var ww = withEdit(c[3], selectWidget(c[3], function () { return row[c[0]]; }, function (nv) { row[c[0]] = nv || ""; changed(); }, rr), function () { render(); });
                 lab = el("label", { class: c[4] === "wide" ? "wide" : null }, [c[1], ww]);
                 return lab;
               }
@@ -734,6 +741,146 @@
   }
 
 
+
+  // ---------- shared option editing (Options tab + ✎ panel) ----------
+  var EDIT_TIP = "არჩევნების რედაქტირება / Edit options";
+  function listLabel(key) {
+    var L = OPT_LISTS.filter(function (x) { return x[0] === key; })[0];
+    return L ? L[1] : key;
+  }
+  // Returns true if something changed.
+  function renameOption(key, v, raw) {
+    var nv = fixSpell((raw || "").trim());
+    if (!nv || nv === v) return false;
+    var all = choices(key);
+    var clash = all.filter(function (x) { return x !== v && x.toLowerCase() === nv.toLowerCase(); })[0];
+    if (clash && !confirm("“" + clash + "” already exists. Merge “" + v + "” into it?")) return false;
+    if (clash) nv = clash;
+    var Lo = optList(key), i = Lo.indexOf(v);
+    if (i >= 0) { if (Lo.indexOf(nv) >= 0) Lo.splice(i, 1); else Lo[i] = nv; }  // keep position
+    else if (Lo.indexOf(nv) < 0) Lo.push(nv);
+    replaceEverywhere(key, v, nv);
+    changed();
+    return true;
+  }
+  function removeOption(key, v) {
+    var used = usageCount(key, v);
+    var msg = "Remove “" + v + "” from " + listLabel(key) + "?";
+    if (used) msg += "\n\nIt is used " + used + " time(s). OK = also clear it there (the products stay, only this value is emptied)\nCancel = keep everything as it is";
+    if (!confirm(msg)) return false;
+    var Lo = optList(key), i = Lo.indexOf(v); if (i >= 0) Lo.splice(i, 1);
+    if (used) replaceEverywhere(key, v, null);
+    changed();
+    return true;
+  }
+  function moveOption(key, v, d) {
+    var Lo = optList(key);
+    // values that are in use but not stored yet: store the shown order first so they can move too
+    choices(key).forEach(function (x) { if (Lo.indexOf(x) < 0) Lo.push(x); });
+    var i = Lo.indexOf(v), j = i + d;
+    if (i < 0 || j < 0 || j >= Lo.length) return false;
+    Lo.splice(j, 0, Lo.splice(i, 1)[0]); changed();
+    return true;
+  }
+  // one option row: inline input (rename), ↑ ↓, Remove
+  function optionRow(key, v, stored, afterChange) {
+    var inList = stored.indexOf(v) >= 0;
+    var used = usageCount(key, v);
+    var inp = el("input", { type: "text", value: v, class: "ka ed-optinput", "data-optkey": key, "data-optval": v, title: "Type to rename", "aria-label": "Rename " + v });
+    var applied = false;
+    function apply() {
+      if (applied) return;
+      applied = true;
+      var ok = renameOption(key, v, inp.value);
+      if (!ok) { inp.value = v; applied = false; return; }
+      afterChange();
+    }
+    inp.addEventListener("change", apply);
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); apply(); }
+      else if (e.key === "Escape") { inp.value = v; applied = true; inp.blur(); applied = false; }
+    });
+    inp.addEventListener("input", function () { refreshBar(); });
+    var pos = stored.indexOf(v);
+    var info = el("span", { class: "ed-help", text: (used ? "used " + used + "×" : "not used") + (inList ? "" : " · in use, not in list") });
+    return el("div", { class: "ed-row ed-optrow" }, [
+      el("label", null, [info, el("span", { class: "ed-optwrap" }, [inp, el("span", { class: "ed-pencil-hint", "aria-hidden": "true", text: "✎" })])]),
+      el("div", { class: "ed-seg" }, [
+        el("button", { type: "button", class: "ed-btn small", title: "Move up", disabled: pos === 0, onclick: function () { flushOptionEdits(); if (moveOption(key, v, -1)) afterChange(); } }, ["↑"]),
+        el("button", { type: "button", class: "ed-btn small", title: "Move down", disabled: pos >= 0 && pos === stored.length - 1, onclick: function () { flushOptionEdits(); if (moveOption(key, v, 1)) afterChange(); } }, ["↓"]),
+        inList ? null : el("button", { type: "button", class: "ed-btn small", onclick: function () { addOption(key, v); afterChange(); } }, ["Keep in list"]),
+        el("button", { type: "button", class: "ed-btn small danger", onclick: function () { if (removeOption(key, v)) afterChange(); } }, ["Remove"])
+      ])
+    ]);
+  }
+  // apply typed-but-not-yet-committed renames (e.g. before Save or switching tabs)
+  function flushOptionEdits() {
+    var inputs = Array.prototype.slice.call(document.querySelectorAll("input.ed-optinput"));
+    var any = false;
+    inputs.forEach(function (inp) {
+      var v = inp.getAttribute("data-optval");
+      if (inp.value.trim() !== v && inp.value.trim() !== "") { inp.dispatchEvent(new Event("change")); any = true; }
+    });
+    return any;
+  }
+  function pendingOptionEdits() {
+    return Array.prototype.slice.call(document.querySelectorAll("input.ed-optinput")).some(function (inp) {
+      return inp.value.trim() !== inp.getAttribute("data-optval") && inp.value.trim() !== "";
+    });
+  }
+
+  // ---------- ✎ panel for one list ----------
+  var panelKey = null, panelAfter = null;
+  function editBtn(list, after) {
+    return el("button", { type: "button", class: "ed-btn small ed-optedit", title: EDIT_TIP, "aria-label": EDIT_TIP + ": " + listLabel(list), "data-editlist": list,
+      onclick: function (e) { e.preventDefault(); openOptionsPanel(list, after); } }, ["✎"]);
+  }
+  function withEdit(list, widget, after) {
+    return el("div", { class: "ed-withbtn" }, [widget, editBtn(list, after)]);
+  }
+  function closeOptionsPanel() {
+    flushOptionEdits();
+    var m = document.getElementById("ed-optmodal"); if (m) m.remove();
+    panelKey = null;
+    var cb = panelAfter; panelAfter = null;
+    if (cb) cb(); else render();
+  }
+  function openOptionsPanel(key, after) {
+    flushOptionEdits();
+    var old = document.getElementById("ed-optmodal"); if (old) old.remove();
+    panelKey = key; panelAfter = after || null;
+    var modal = el("div", { id: "ed-optmodal", class: "ed-modal", role: "dialog", "aria-modal": "true", "aria-label": EDIT_TIP });
+    modal.addEventListener("mousedown", function (e) {
+      if (e.target === modal) { closeOptionsPanel(); return; }
+      // keep focus in a renamed input so the panel isn't redrawn before a button's click lands
+      if (e.target.closest && e.target.closest("button")) e.preventDefault();
+    });
+    document.body.appendChild(modal);
+    drawOptionsPanel();
+  }
+  function drawOptionsPanel() {
+    var modal = document.getElementById("ed-optmodal"); if (!modal || !panelKey) return;
+    var key = panelKey;
+    modal.innerHTML = "";
+    var stored = (data.options && data.options[key]) || [];
+    var all = choices(key);
+    var body = el("div", { class: "ed-modal-list" });
+    if (!all.length) body.appendChild(el("p", { class: "ed-help", text: "No options yet." }));
+    all.forEach(function (v) { body.appendChild(optionRow(key, v, stored, function () { drawOptionsPanel(); render(); })); });
+    var panel = el("div", { class: "panel ed-modal-panel" }, [
+      el("div", { class: "plan-head" }, [el("h2", { text: listLabel(key) }),
+        el("button", { type: "button", class: "ed-btn small", title: "Close", onclick: closeOptionsPanel }, ["✕"])]),
+      el("p", { class: "ed-help", text: "✎ " + EDIT_TIP + ". Rename by typing over a name (everything that uses it is renamed too), reorder with ↑ ↓, remove, or add a new one. Changes are saved together with your other edits when you press Save." }),
+      body,
+      el("div", { class: "ed-actions" }, [
+        el("button", { type: "button", class: "ed-btn", onclick: function () { var nv = askNew(key); if (nv) { drawOptionsPanel(); render(); } } }, ["+ ახალი / Add new"]),
+        el("button", { type: "button", class: "ed-btn primary", onclick: closeOptionsPanel }, ["Done"])
+      ])
+    ]);
+    modal.appendChild(panel);
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.getElementById("ed-optmodal") && !/ed-optinput/.test((e.target.className || ""))) closeOptionsPanel(); });
+
   // ---------- options tab ----------
   var STAGE_LISTS = ["featureStage", "initiativeStage"];
   function renderOptions(main) {
@@ -745,47 +892,7 @@
       var stored = (data.options && data.options[key]) || [];
       var all = choices(key);
       if (!all.length) sec.appendChild(el("p", { class: "ed-help", text: "No options yet." }));
-      all.forEach(function (v) {
-        var inList = stored.indexOf(v) >= 0;
-        var used = usageCount(key, v);
-        var inp = el("input", { type: "text", value: v, class: "ka" });
-        function rename() {
-          var nv = fixSpell(inp.value.trim());
-          if (!nv || nv === v) { inp.value = v; return; }
-          var clash = all.filter(function (x) { return x !== v && x.toLowerCase() === nv.toLowerCase(); })[0];
-          if (clash && !confirm("“" + clash + "” already exists. Merge “" + v + "” into it?")) { inp.value = v; return; }
-          if (clash) nv = clash;
-          var Lo = optList(key), i = Lo.indexOf(v);
-          if (i >= 0) { if (Lo.indexOf(nv) >= 0) Lo.splice(i, 1); else Lo[i] = nv; }  // keep position
-          else if (Lo.indexOf(nv) < 0) Lo.push(nv);
-          replaceEverywhere(key, v, nv);
-          changed(); render();
-        }
-        inp.addEventListener("change", rename);
-        var info = el("span", { class: "ed-help", text: (used ? "used " + used + "×" : "not used") + (inList ? "" : " · in use, not in list") });
-        var pos = stored.indexOf(v);
-        function move(d) {
-          var Lo = optList(key), i = Lo.indexOf(v), j = i + d;
-          if (i < 0 || j < 0 || j >= Lo.length) return;
-          Lo.splice(j, 0, Lo.splice(i, 1)[0]); changed(); render();
-        }
-        sec.appendChild(el("div", { class: "ed-row ed-optrow" }, [
-          el("label", null, [info, inp]),
-          el("div", { class: "ed-seg" }, [
-            pos > 0 ? el("button", { type: "button", class: "ed-btn small", title: "Move up", onclick: function () { move(-1); } }, ["↑"]) : null,
-            pos >= 0 && pos < stored.length - 1 ? el("button", { type: "button", class: "ed-btn small", title: "Move down", onclick: function () { move(1); } }, ["↓"]) : null,
-            inList ? null : el("button", { type: "button", class: "ed-btn small", onclick: function () { addOption(key, v); render(); } }, ["Keep in list"]),
-            el("button", { type: "button", class: "ed-btn small danger", onclick: function () {
-              var msg = "Remove “" + v + "” from " + L[1] + "?";
-              if (used) msg += "\n\nIt is used " + used + " time(s). OK = also clear it there (the products stay, only this value is emptied)\nCancel = keep everything as it is";
-              if (!confirm(msg)) return;
-              var Lo = optList(key), i = Lo.indexOf(v); if (i >= 0) Lo.splice(i, 1);
-              if (used) replaceEverywhere(key, v, null);
-              changed(); render();
-            } }, ["Remove"])
-          ])
-        ]));
-      });
+      all.forEach(function (v) { sec.appendChild(optionRow(key, v, stored, function () { render(); })); });
       sec.appendChild(el("div", { class: "ed-actions" }, [el("button", { type: "button", class: "ed-btn", onclick: function () {
         var nv = askNew(key); if (nv) render();
       } }, ["+ ახალი / Add new"])]));

@@ -102,4 +102,21 @@
 .ed-heads .chip.ed-new { border:1px dashed var(--accent); background:transparent; color:var(--accent); cursor:pointer; }
 .ed-optrow { grid-template-columns:1fr auto; }
 .ed-optlist h3 { font-size:1rem; }
-.ed select.ed-select { cursor:pointer; }
+select.ed-select { cursor:pointer; }
+/* ✎ edit-options buttons, panel, editable option inputs */
+.ed-withbtn { display:flex; gap:.35rem; align-items:flex-start; }
+.ed-withbtn > select, .ed-withbtn > .ed-heads, .ed-withbtn > div { flex:1 1 auto; min-width:0; }
+.ed-btn.ed-optedit { flex:none; padding:.35rem .5rem; line-height:1.2; color:var(--accent); border-color:var(--border); }
+.ed-btn.ed-optedit:hover { background:var(--secondary); }
+.ed-modal { position:fixed; inset:0; z-index:50; background:rgba(21,32,51,.35); display:flex; align-items:flex-start; justify-content:center; padding:4vh 1rem; overflow:auto; }
+.ed-modal-panel { width:min(40rem, 100%); box-shadow:0 12px 40px rgba(21,32,51,.25); }
+.ed-modal-list { max-height:60vh; overflow:auto; margin-top:.5rem; }
+.ed-optwrap { position:relative; display:block; }
+input.ed-optinput { border:1px solid #9fb3c8; background:#fff; padding-right:1.8rem; }
+input.ed-optinput:hover { border-color:var(--accent); }
+input.ed-optinput:focus { outline:2px solid var(--accent); border-color:transparent; }
+.ed-optrow label { width:100%; }
+.ed-optwrap { width:100%; }
+input.ed-optinput { width:100%; max-width:26rem; }
+.ed-pencil-hint { position:absolute; right:.55rem; top:50%; transform:translateY(-50%); color:var(--muted); font-size:.85rem; pointer-events:none; }
+.ed-btn.small:disabled { opacity:.35; cursor:default; }
