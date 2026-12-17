@@ -124,3 +124,27 @@ input.ed-optinput { width:100%; max-width:26rem; }
 .ed-qhint { flex-basis:100%; color:#7A5C0A; }
 .ed-quarter select.ed-qy { min-width:17.5rem; flex:0 1 17.5rem; }
 .ed-form label.ed-duewide { grid-column:span 2; }
+/* spreadsheet-style editing in table views (only shown when the editor token is saved in this browser) */
+.te-bar { position:fixed; left:50%; bottom:1rem; transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:.6rem; flex-wrap:nowrap; width:max-content; max-width:calc(100vw - 2rem); background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 8px 28px rgba(21,32,51,.16); padding:.5rem .8rem; font-size:.85rem; }
+.te-bar .te-title { color:var(--accent); white-space:nowrap; }
+.te-bar .te-spacer { flex:1 1 auto; }
+.te-bar .te-count { color:var(--muted); white-space:nowrap; }
+.te-bar .te-count-dirty { color:#7A5C0A; font-weight:600; }
+.te-bar .te-msg { font-size:.82rem; }
+.te-bar .te-link { color:var(--muted); font-size:.8rem; }
+.te-bar.te-off { opacity:.92; }
+body.te-on td.te-cell { cursor:pointer; }
+body.te-on td.te-cell:not(.te-name):hover { outline:1px dashed var(--accent); outline-offset:-2px; }
+td.te-changed { background:#FFF6D8 !important; box-shadow:inset 3px 0 0 #E0B84A; }
+.te-nameedit { border:1px solid var(--border); background:#fff; color:var(--accent); border-radius:6px; font-size:.72rem; line-height:1; padding:.12rem .28rem; margin-left:.3rem; cursor:pointer; vertical-align:middle; opacity:.75; }
+td.te-name:hover .te-nameedit { opacity:1; border-color:var(--accent); }
+.te-nameedit:hover { background:var(--secondary); }
+td.te-editing { outline:2px solid var(--accent); outline-offset:-2px; background:#fff; cursor:default; position:relative; overflow:visible !important; z-index:5; }
+.te-pop { position:absolute; left:0; top:0; z-index:6; background:#fff; border:1px solid var(--accent); border-radius:8px; box-shadow:0 8px 24px rgba(21,32,51,.18); padding:.4rem; width:max-content; max-width:26rem; min-height:100%; }
+.te-pop .ed-quarter select.ed-qy { min-width:15rem; flex:0 1 15rem; }
+td.te-editing .te-editor { display:flex; flex-direction:column; gap:.3rem; min-width:11rem; }
+td.te-editing .te-editor select, td.te-editing .te-editor input, td.te-editing .te-editor textarea { width:100%; font:inherit; font-size:.85rem; }
+td.te-editing .ed-quarter select.ed-qy { min-width:0; flex:1 1 100%; }
+td.te-editing .ed-heads { max-width:22rem; }
+.te-hint { font-size:.68rem; color:var(--muted); font-weight:400; text-transform:none; letter-spacing:0; }
+@media (max-width: 900px) { .te-bar { flex-wrap:wrap; } }

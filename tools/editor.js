@@ -2,6 +2,7 @@
    The token is kept only in this browser's localStorage (key ugt-preview-token). */
 (function () {
   "use strict";
+  var IS_EDIT = !!document.getElementById("ed");
   var REPO = window.UGT_REPO || "BRT928/ugt-cloud-portfolio";
   var API = "https://api.github.com/repos/" + REPO + "/contents/";
   var TOKEN_KEY = "ugt-preview-token";
@@ -55,12 +56,14 @@
   function slug(s) { return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "item"; }
   function uid(p) { return p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function setMsg(text, cls, html) {
+    if (!IS_EDIT) { if (window.UGT_TABLE_MSG) window.UGT_TABLE_MSG(text, cls, html); return; }
     var m = $("ed-msg"); m.className = "msg " + (cls || "");
     if (html) m.innerHTML = html; else m.textContent = text;
   }
   function dirtyKeys() { return Object.keys(FILES).filter(function (k) { return ser(data[k]) !== base[k]; }); }
   function hasPending() { return dirtyKeys().length > 0 || pendingOptionEdits(); }
   function refreshBar() {
+    if (!IS_EDIT) { if (window.UGT_TABLE_REFRESH) window.UGT_TABLE_REFRESH(); return; }
     var d = dirtyKeys();
     var pend = pendingOptionEdits();
     $("ed-discard").disabled = !(d.length || pend) || busy;
@@ -117,6 +120,7 @@
 
   // ---------- auth ----------
   function showAuth() {
+    if (!IS_EDIT) return;
     $("ed-auth-out").classList.toggle("ed-hidden", !!login);
     $("ed-auth-in").classList.toggle("ed-hidden", !login);
     if (login) $("ed-login").textContent = login;
@@ -136,7 +140,7 @@
       $("ed-auth-msg").textContent = "Sign-in failed: " + e.message; $("ed-auth-msg").className = "msg ed-msg-err";
     }).then(showAuth);
   }
-  $("ed-signin").addEventListener("click", function () {
+  if (IS_EDIT) $("ed-signin").addEventListener("click", function () {
     var t = $("ed-token").value.trim();
     if (!t) return;
     try { localStorage.setItem(TOKEN_KEY, t); } catch (e) {}
@@ -144,7 +148,7 @@
     $("ed-auth-msg").textContent = "Checking…"; $("ed-auth-msg").className = "msg";
     verify().then(function () { if (login && !dirtyKeys().length) loadAll(); else refreshBar(); });
   });
-  $("ed-signout").addEventListener("click", function () {
+  if (IS_EDIT) $("ed-signout").addEventListener("click", function () {
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
     login = null; showAuth(); refreshBar();
     setMsg("Signed out. The token was removed from this browser.");
@@ -189,8 +193,7 @@
     data.projects.forEach(function (p, i) { if (!(p.product || "").trim()) errs.push("internal project " + (i + 1) + " has no name"); });
     return errs;
   }
-  $("ed-save").addEventListener("mousedown", function () { flushOptionEdits(); });
-  $("ed-save").addEventListener("click", function () {
+  function doSave(onDone) {
     if (!login) return;
     flushOptionEdits();
     var errs = validate();
@@ -202,14 +205,21 @@
         setMsg("", "ed-msg-ok", "✓ Saved — live on the site in about 1 minute. · შენახულია, საიტზე ~1 წუთში გამოჩნდება. " +
           '<a href="https://github.com/' + REPO + '/actions" target="_blank" rel="noopener">progress</a>');
       })
+      .then(function () { if (onDone && !dirtyKeys().length) onDone(); })
       .catch(function (e) { busy = false; refreshBar(); setMsg("Not saved: " + e.message, "ed-msg-err"); });
-  });
-  $("ed-discard").addEventListener("click", function () {
-    if (!confirm("Discard all unsaved changes?")) return;
+  }
+  if (IS_EDIT) $("ed-save").addEventListener("mousedown", function () { flushOptionEdits(); });
+  if (IS_EDIT) $("ed-save").addEventListener("click", function () { doSave(); });
+  function doDiscard(skipConfirm) {
+    if (!skipConfirm && !confirm("Discard all unsaved changes?")) return false;
     Array.prototype.forEach.call(document.querySelectorAll("input.ed-optinput"), function (inp) { inp.value = inp.getAttribute("data-optval"); });
     Object.keys(FILES).forEach(function (k) { data[k] = JSON.parse(base[k]); });
     normaliseOptions();
-    render(); refreshBar(); setMsg("Changes discarded.");
+    if (IS_EDIT) { render(); refreshBar(); setMsg("Changes discarded."); }
+    return true;
+  }
+  if (IS_EDIT) $("ed-discard").addEventListener("click", function () {
+    doDiscard();
   });
   window.addEventListener("beforeunload", function (e) { if (hasPending()) { e.preventDefault(); e.returnValue = ""; } });
 
@@ -914,6 +924,7 @@
   }
 
   function render() {
+    if (!IS_EDIT) { if (window.UGT_TABLE_RENDER) window.UGT_TABLE_RENDER(); return; }
     var main = $("ed-main"); main.innerHTML = "";
     if (tab === "products") renderProducts(main);
     else if (tab === "projects") renderProjects(main);
@@ -921,7 +932,7 @@
     else renderItems(main);
   }
 
-  window.addEventListener("hashchange", function () {
+  if (IS_EDIT) window.addEventListener("hashchange", function () {
     var m = /#p=(\d+)/.exec(location.hash);
     if (m && data.products.some(function (x) { return String(x.n) === m[1]; })) {
       selP = Number(m[1]); tab = "products";
@@ -929,5 +940,360 @@
       render();
     }
   });
-  verify().then(loadAll);
+  // ---------- spreadsheet-style editing in the table views (only when this browser has the editor token) ----------
+  function tableBoot() {
+    var MODE_KEY = "ugt-table-edit-off";
+    var on = true;
+    try { on = localStorage.getItem(MODE_KEY) !== "1"; } catch (e) {}
+    var bar = null, msgEl = null, countEl = null, editing = null, loaded = false, scanTimer = null;
+    var COLS = {
+      "product": ["product", "text"], "project": ["product", "text"], "type": ["type", "select", "type"],
+      "description": ["description", "area"], "category": ["group", "select", "group"], "class": ["cls", "select", "cls"],
+      "platform": ["headProducts", "multi", "headProducts"], "stage": ["stage", "select", "stage"], "due": ["due", "quarter"],
+      "cpo": ["cpo", "select", "cpo", "Unassigned"], "tpo": ["tpo", "select", "tpo", "Unassigned"], "technology": ["technology", "text"],
+      "portal name": ["portalName", "text"], "pddf phase": ["pddf", "select", "pddf", "Not set"], "pddf": ["pddf", "select", "pddf", "Not set"],
+      "phase": ["pddf", "select", "pddf", "Not set"], "where can it be used": ["whereUsed", "where"], "notes": ["statusUpdate", "area"]
+    };
+    var PDDF_LABELS = { "HD": "High Level Design", "Discovery": "Discovery", "Solution": "Solution", "Pilot": "Pilot" };
+
+    function textOf(html) { var d = document.createElement("td"); d.innerHTML = html || ""; return d.textContent.replace(/\s+/g, " ").trim(); }
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function spell(s) { return typeof s === "string" ? s.replace(/\bStandart\b/g, "Standard") : s; }
+    function badgeClass(st) { return "badge-" + String(st || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+    function pddfLabel(code) { if (!code) return ""; var pretty = PDDF_LABELS[code]; if (pretty && pretty !== code) return code + " — " + pretty; return pretty || code; }
+    function parse(k) { try { return JSON.parse(base[k]); } catch (e) { return null; } }
+
+    // tables that use the product / internal-project table layout
+    function tables() {
+      return Array.prototype.filter.call(document.querySelectorAll("table"), function (t) {
+        if (!t.tHead || !t.tHead.rows.length || t.classList.contains("matrix") || t.classList.contains("readiness-table")) return false;
+        var h = Array.prototype.map.call(t.tHead.rows[0].cells, function (c) { return c.textContent.replace(/[↕▲▼↑↓]/g, "").trim().toLowerCase(); });
+        return (h[0] === "product" || h[0] === "project") && h.indexOf("stage") >= 0 && h.indexOf("due") >= 0;
+      });
+    }
+    function colMap(t) {
+      return Array.prototype.map.call(t.tHead.rows[0].cells, function (c) { return COLS[c.textContent.replace(/[↕▲▼↑↓]/g, "").trim().toLowerCase()] || null; });
+    }
+    function rowRec(tr) {
+      var a = tr.querySelector('a[href*="product-"], a[href*="project-"]');
+      var href = a ? a.getAttribute("href") : "";
+      if (!href && tr.cells[0]) { // the name cell is being edited: read the link from its stored original content
+        var om = /href="([^"]+)"/.exec(tr.cells[0].getAttribute("data-te-orig") || "");
+        if (om) href = om[1];
+      }
+      var m = /product-(\d+)\.html/.exec(href);
+      if (m) { var n = Number(m[1]); return { kind: "products", rec: data.products.filter(function (p) { return p.n === n; })[0], id: "p" + n }; }
+      m = /project-([^\/#?]+)\.html/.exec(href);
+      if (m) { var id = decodeURIComponent(m[1]); return { kind: "projects", rec: data.projects.filter(function (p) { return p.id === id; })[0], id: "j" + id }; }
+      return null;
+    }
+    var loadedSnap = null;
+    function loadedVal(rr, key) {
+      if (!loadedSnap) return null;
+      var arr = loadedSnap[rr.kind] || [];
+      var rec = rr.kind === "products" ? arr.filter(function (p) { return p.n === rr.rec.n; })[0] : arr.filter(function (p) { return p.id === rr.rec.id; })[0];
+      return rec ? val(rec, key) : null;
+    }
+    function baseRec(kind, rr) {
+      var b = parse(kind); if (!b) return null;
+      if (kind === "products") return b.filter(function (p) { return p.n === rr.rec.n; })[0] || null;
+      return b.filter(function (p) { return p.id === rr.rec.id; })[0] || null;
+    }
+    function val(rec, key) {
+      var v = rec ? rec[key] : null;
+      if (key === "headProducts") return JSON.stringify(v || []);
+      if (v === undefined || v === null) return "";
+      return typeof v === "string" ? v : JSON.stringify(v);
+    }
+
+    // same cell markup the site renders (used only for cells whose value changed or was saved in this browser)
+    function cellHtml(rec, key, kind, rr, td) {
+      var heads = (rec.headProducts || []).filter(Boolean); if (!heads.length && kind === "products") heads = ["Unplaced"];
+      switch (key) {
+        case "product": {
+          var href = kind === "projects" ? "project-" + rec.id + ".html" : "product-" + rec.n + ".html";
+          return '<a href="' + esc(href) + '"><strong>' + esc(spell((rec.product || "").trim()) || (kind === "projects" ? "Project" : "Product " + rec.n)) + "</strong></a>";
+        }
+        case "type": {
+          var t = rec.type || ""; if (!t) return "—";
+          var title = kind === "projects" ? t : (t === "Sub-Prod" ? "Sub-product of " + (rec.headProducts || []).join(", ") : "Product");
+          return '<span class="type-badge type-' + badgeClass(t).replace(/^badge-/, "") + '" title="' + esc(title) + '">' + esc(t) + "</span>";
+        }
+        case "description": return rec.description ? '<span class="ka desc-trunc" title="' + esc(rec.description) + '">' + esc(rec.description) + "</span>" : "—";
+        case "group": return esc(rec.group || "—");
+        case "cls": return esc(rec.cls || rec.category || "—");
+        case "headProducts": return esc(heads.join(", "));
+        case "stage": { var st = rec.stage || "Pipeline"; return '<span class="badge ' + badgeClass(st) + '">' + esc(st) + "</span>"; }
+        case "due": return esc(rec.due || "Unscheduled");
+        case "cpo": return esc(rec.cpo || "Unassigned");
+        case "tpo": return esc(rec.tpo || "Unassigned");
+        case "technology": return esc(spell(rec.technology || "") || "—");
+        case "portalName": return esc((rec.portalName && spell(rec.portalName)) || "—");
+        case "pddf": {
+          if (!rec.pddf && !rec.pddfUrl) return "—";
+          var label = pddfLabel(rec.pddf) || rec.pddf || "PDF";
+          if (rec.pddfUrl) {
+            if (/^https?:\/\//.test(rec.pddf || "")) label = "📄 PDF";
+            return '<a href="' + esc(rec.pddfUrl) + '" target="_blank" rel="noopener">' + (label.indexOf("📄") === 0 ? esc(label) : "📄 " + esc(label)) + "</a>";
+          }
+          return esc(label);
+        }
+        case "whereUsed": return esc(rec.whereUsed || "—");
+        case "statusUpdate": return rec.statusUpdate ? '<span class="ka">' + esc(rec.statusUpdate) + "</span>" : "—";
+      }
+      return td.innerHTML;
+    }
+
+    function eachCell(fn) {
+      tables().forEach(function (t) {
+        var cols = colMap(t), tb = t.tBodies[0]; if (!tb) return;
+        Array.prototype.forEach.call(tb.rows, function (tr) {
+          var rr = rowRec(tr); if (!rr || !rr.rec) return;
+          Array.prototype.forEach.call(tr.cells, function (td, i) { if (cols[i]) fn(td, rr, cols[i], i); });
+        });
+      });
+    }
+
+    function paint() {
+      if (!loaded) return;
+      eachCell(function (td, rr, col) {
+        if (editing && editing.td === td) return;
+        var key = col[0];
+        if (td.getAttribute("data-te-orig") === null) td.setAttribute("data-te-orig", td.innerHTML);
+        var b = baseRec(rr.kind, rr);
+        var changedNow = val(rr.rec, key) !== val(b, key);
+        var changedSinceLoad = val(rr.rec, key) !== td.getAttribute("data-te-loaded-" + key);
+        var lv = loadedVal(rr, key);
+        changedSinceLoad = lv !== null && val(rr.rec, key) !== lv;
+        // draw from the loaded data when the cell was edited, or when the loaded data differs from what the page shows
+        // (saved just before the site rebuild); otherwise keep the page's own markup
+        var drawn = cellHtml(rr.rec, key, rr.kind, rr, td), orig = td.getAttribute("data-te-orig");
+        var want = (changedNow || changedSinceLoad || textOf(drawn) !== textOf(orig)) ? drawn : orig;
+        if (td.getAttribute("data-te-shown") !== want || td.getAttribute("data-te-painted") !== "1") {
+          td.innerHTML = want; td.setAttribute("data-te-shown", want); td.setAttribute("data-te-painted", "1");
+        } else if (key === "product" && on && !td.querySelector(".te-nameedit")) {
+          // name cell was repainted by the page itself
+        }
+        td.classList.toggle("te-changed", changedNow);
+        td.classList.toggle("te-cell", on);
+        td.classList.toggle("te-name", key === "product");
+        if (key === "product" && on && !td.querySelector(".te-nameedit")) {
+          td.appendChild(el("button", { type: "button", class: "te-nameedit", title: "✎ სახელის ჩასწორება / Edit name", "aria-label": "Edit name" }, ["✎"]));
+        }
+        if (key !== "product" && on) td.setAttribute("title", td.getAttribute("title") || "დააჭირე ჩასასწორებლად / Click to edit");
+      });
+      refresh();
+    }
+
+    function changedCount() {
+      var n = 0;
+      [["products", data.products], ["projects", data.projects]].forEach(function (pair) {
+        var b = parse(pair[0]) || [];
+        pair[1].forEach(function (rec) {
+          var br = b.filter(function (x) { return pair[0] === "products" ? x.n === rec.n : x.id === rec.id; })[0];
+          if (!br) { n++; return; }
+          var keys = {}; Object.keys(rec).concat(Object.keys(br)).forEach(function (k) { keys[k] = 1; });
+          Object.keys(keys).forEach(function (k) { if (val(rec, k) !== val(br, k)) n++; });
+        });
+        b.forEach(function (br) { if (!pair[1].some(function (x) { return pair[0] === "products" ? x.n === br.n : x.id === br.id; })) n++; });
+      });
+      if (ser(data.options) !== base.options) n++;
+      if (ser(data.plans) !== base.plans) n++;
+      if (!n && pendingOptionEdits()) n = 1;
+      return n;
+    }
+    function refresh() {
+      if (!bar) return;
+      var n = changedCount(), pend = hasPending();
+      countEl.textContent = n ? n + " unsaved change" + (n === 1 ? "" : "s") + " · შეუნახავი ცვლილება: " + n : "No unsaved changes";
+      countEl.className = "te-count" + (n ? " te-count-dirty" : "");
+      bar.querySelector(".te-save").disabled = !pend || busy || !login;
+      bar.querySelector(".te-discard").disabled = !pend || busy;
+      bar.classList.toggle("te-off", !on);
+      var tg = bar.querySelector(".te-toggle");
+      tg.textContent = on ? "Editing: on" : "Editing: off";
+      tg.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    window.UGT_TABLE_REFRESH = refresh;
+    window.UGT_TABLE_RENDER = function () { closeEdit(false); paint(); };
+    window.UGT_TABLE_MSG = function (text, cls, html) {
+      if (!msgEl) return;
+      msgEl.className = "msg te-msg " + (cls || "");
+      if (html) msgEl.innerHTML = html; else msgEl.textContent = text || "";
+    };
+
+    function buildBar() {
+      bar = el("div", { class: "te-bar ed", role: "region", "aria-label": "Editing mode" });
+      countEl = el("span", { class: "te-count" });
+      msgEl = el("span", { class: "msg te-msg" });
+      var save = el("button", { type: "button", class: "ed-btn primary te-save", disabled: true }, ["Save"]);
+      var discard = el("button", { type: "button", class: "ed-btn te-discard", disabled: true }, ["Discard"]);
+      var toggle = el("button", { type: "button", class: "ed-btn te-toggle", "aria-pressed": "true" }, ["Editing: on"]);
+      save.addEventListener("mousedown", function () { flushOptionEdits(); if (editing) closeEdit(false); });
+      save.addEventListener("click", function () { flushOptionEdits(); if (editing) closeEdit(false); doSave(function () { paint(); }); });
+      discard.addEventListener("click", function () {
+        if (!confirm("Discard all unsaved changes?")) return;
+        if (editing) closeEdit(true);
+        doDiscard(true); paint(); refresh(); window.UGT_TABLE_MSG("Changes discarded.");
+      });
+      toggle.addEventListener("click", function () {
+        if (editing) closeEdit(false);
+        on = !on;
+        try { localStorage.setItem(MODE_KEY, on ? "0" : "1"); } catch (e) {}
+        document.body.classList.toggle("te-on", on);
+        if (!on) eachCell(function (td) { var b = td.querySelector(".te-nameedit"); if (b) b.remove(); td.classList.remove("te-cell"); td.removeAttribute("title"); });
+        paint();
+      });
+      bar.appendChild(el("strong", { class: "te-title" }, ["✎ Editing mode / რედაქტირების რეჟიმი"]));
+      bar.appendChild(countEl); bar.appendChild(msgEl);
+      bar.appendChild(el("span", { class: "te-spacer" }));
+      bar.appendChild(el("a", { class: "te-link", href: "edit.html" }, ["Full editor ↗"]));
+      bar.appendChild(toggle); bar.appendChild(discard); bar.appendChild(save);
+      document.body.appendChild(bar);
+      document.body.classList.toggle("te-on", on);
+    }
+
+    // ---------- in-place editing ----------
+    function widgetFor(rr, col, rerender) {
+      var rec = rr.rec, key = col[0], kind = col[1], w;
+      function setv(nv) { rec[key] = nv; changed(); }
+      if (kind === "select") w = withEdit(col[2], selectWidget(col[2], function () { return rec[key]; }, setv, rerender, col[3]), function () { closeEdit(false); paint(); });
+      else if (kind === "multi") w = withEdit(col[2], multiWidget(col[2], function () { return rec[key] || []; }, function (nv) { rec[key] = nv; changed(); }, rerender), function () { closeEdit(false); paint(); });
+      else if (kind === "where") w = withEdit("whereUsed", whereWidget(rec, rerender), function () { closeEdit(false); paint(); });
+      else if (kind === "quarter") w = quarterPicker(function () { return rec[key]; }, function (nv) { rec[key] = nv; changed(); }, rerender);
+      else if (kind === "area") {
+        w = el("textarea", { rows: "4", class: "ka te-input" }); w.value = rec[key] || "";
+        w.addEventListener("input", function () { rec[key] = w.value.trim() ? w.value : null; changed(); });
+      } else {
+        w = el("input", { type: "text", class: "te-input" }); w.value = rec[key] == null ? "" : rec[key];
+        w.addEventListener("input", function () { rec[key] = w.value.trim() ? w.value : (key === "product" ? "" : null); changed(); });
+      }
+      return w;
+    }
+    function openEdit(td, rr, col) {
+      if (editing && editing.td === td) return;
+      if (editing) closeEdit(false);
+      var snap = JSON.stringify(rr.rec);
+      var box = el("div", { class: "te-editor ed" });
+      editing = { td: td, rr: rr, col: col, snap: snap, box: box, html: td.innerHTML };
+      function rerender() {
+        if (!editing || editing.td !== td) return;
+        box.innerHTML = ""; box.appendChild(widgetFor(rr, col, rerender));
+      }
+      td.classList.add("te-editing");
+      td.innerHTML = "";
+      var pop = el("div", { class: "te-pop" });
+      pop.appendChild(box);
+      td.appendChild(pop);
+      placePop(pop, td);
+      box.appendChild(widgetFor(rr, col, rerender));
+      if (col[1] === "multi" || col[1] === "where" || col[1] === "quarter") box.appendChild(el("div", { class: "te-hint" }, ["Enter / click outside = done · Esc = cancel"]));
+      var f = box.querySelector("select, textarea, input, button"); if (f) f.focus();
+      if (f && f.select && /^(text)$/.test(f.type || "")) f.select();
+    }
+    function placePop(pop, td) {
+      var r = td.getBoundingClientRect();
+      pop.style.minWidth = Math.max(r.width, 150) + "px";
+      var w = pop.getBoundingClientRect().width;
+      if (r.left + w > window.innerWidth - 8) pop.style.left = Math.min(0, window.innerWidth - 8 - w - r.left) + "px";
+    }
+    function closeEdit(cancel) {
+      if (!editing) return;
+      var ed = editing; editing = null;
+      if (cancel) {
+        var restored = JSON.parse(ed.snap), rec = ed.rr.rec;
+        Object.keys(rec).forEach(function (k) { if (!(k in restored)) delete rec[k]; });
+        Object.keys(restored).forEach(function (k) { rec[k] = restored[k]; });
+      }
+      ed.td.classList.remove("te-editing");
+      ed.td.removeAttribute("data-te-painted");
+      changed(); paint();
+    }
+    function insideEditor(node) {
+      if (!editing || !node) return false;
+      if (editing.box.contains(node)) return true;
+      var m = document.getElementById("ed-optmodal");
+      return !!(m && m.contains(node));
+    }
+    document.addEventListener("click", function (e) {
+      if (!on || !loaded) return;
+      var t = e.target;
+      if (editing && !insideEditor(t) && !(t.closest && t.closest(".te-bar"))) closeEdit(false);
+      var td = t.closest ? t.closest("td") : null;
+      if (!td || (editing && editing.td === td)) return;
+      var info = cellInfo(td); if (!info) return;
+      if (info.col[0] === "product") {
+        if (t.closest(".te-nameedit")) { e.preventDefault(); openEdit(td, info.rr, info.col); }
+        return; // the name itself stays a link to the product page
+      }
+      if (t.closest("a") && !t.closest("a").getAttribute("href").match(/^(product|project)-/)) return; // PDDF PDF link
+      if (t.closest("a")) e.preventDefault();
+      openEdit(td, info.rr, info.col);
+    });
+    document.addEventListener("dblclick", function (e) {
+      if (!on || !loaded) return;
+      var td = e.target.closest ? e.target.closest("td") : null; if (!td) return;
+      var info = cellInfo(td);
+      if (info && info.col[0] === "product") { e.preventDefault(); window.getSelection && window.getSelection().removeAllRanges(); openEdit(td, info.rr, info.col); }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (!editing) return;
+      if (document.getElementById("ed-optmodal")) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeEdit(true); }
+      else if (e.key === "Enter") {
+        var ta = e.target && e.target.tagName === "TEXTAREA";
+        if (ta && e.shiftKey) return; // Shift+Enter = new line in long text
+        e.preventDefault(); closeEdit(false);
+      }
+    }, true);
+    document.addEventListener("focusout", function (e) {
+      if (!editing) return;
+      setTimeout(function () {
+        if (!editing) return;
+        var a = document.activeElement;
+        if (insideEditor(a) || (a && a.closest && a.closest(".te-bar"))) return;
+        if (document.getElementById("ed-optmodal")) return;
+        closeEdit(false);
+      }, 0);
+    });
+    function cellInfo(td) {
+      var tr = td.parentElement, t = tr && tr.closest("table"); if (!t || !t.tHead || tr.parentElement.tagName !== "TBODY") return null;
+      if (tables().indexOf(t) < 0) return null;
+      var col = colMap(t)[td.cellIndex]; if (!col) return null;
+      var rr = rowRec(tr); if (!rr || !rr.rec) return null;
+      return { rr: rr, col: col };
+    }
+
+    // re-apply after the page re-renders its rows (filters, sorting, view switch)
+    var mo = new MutationObserver(function () {
+      if (scanTimer) return;
+      scanTimer = setTimeout(function () { scanTimer = null; if (!editing) paint(); else refresh(); }, 30);
+    });
+
+    function loadTable() {
+      var keys = Object.keys(FILES);
+      return Promise.all(keys.map(function (k) {
+        return getRemote(k).then(null, function (e) { if (k === "options") return { sha: null, text: "{}" }; throw e; });
+      })).then(function (res) {
+        res.forEach(function (r, i) { var k = keys[i]; data[k] = JSON.parse(r.text); sha[k] = r.sha; base[k] = ser(data[k]); });
+        if (!data.plans.products) data.plans.products = {};
+        if (!data.plans.checklistItems) data.plans.checklistItems = [];
+        normaliseOptions();
+        base.options = ser(data.options);
+        loadedSnap = JSON.parse(JSON.stringify({ products: data.products, projects: data.projects }));
+        loaded = true;
+      });
+    }
+    verify().then(function () {
+      if (!login) return; // token rejected: leave the public table as it is
+      return loadTable().then(function () {
+        buildBar();
+        window.UGT_TABLE_MSG("");
+        paint();
+        mo.observe(document.body, { childList: true, subtree: true });
+      }, function (e) { console.warn("table editing: could not load data:", e.message); });
+    });
+  }
+  if (IS_EDIT) verify().then(loadAll);
+  else if (token()) tableBoot();
 })();

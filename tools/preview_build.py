@@ -326,7 +326,11 @@ def main():
     (OUT / "assets" / "filter.js").write_text(B.FILTER_JS)
     order = ["Wishlist", "Pipeline", "Pre-Development", "Development", "Deployment", "Pre-Production", "Production", "Terminated"]
     (OUT / "assets" / "sort.js").write_text("window.UGT_STAGE_ORDER = " + json.dumps([x for x in order if x in B.STAGES] + [x for x in B.STAGES if x not in order]) + ";\n" + B.SORT_JS)
-    (OUT / "assets" / "view.js").write_text(B.VIEW_JS)
+    # Table pages load the editor (table editing mode) only in a browser that has the saved editor token,
+    # so anonymous visitors get exactly the same page and never download the editor.
+    loader = ("\n;(function(){try{if(!localStorage.getItem(\"ugt-preview-token\")||document.getElementById(\"ed\"))return;}catch(e){return;}"
+              "var s=document.createElement(\"script\");s.src=\"assets/editor.js\";document.body.appendChild(s);})();\n")
+    (OUT / "assets" / "view.js").write_text(B.VIEW_JS + loader)
     B.copy_brand_assets()
     (OUT / "assets" / "resize.js").write_text(B.RESIZE_JS)
     (OUT / "assets" / "editor.js").write_text((TOOLS / "editor.js").read_text(encoding="utf-8"), encoding="utf-8")
