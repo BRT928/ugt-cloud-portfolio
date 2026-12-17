@@ -219,16 +219,16 @@
     "group": "Cloud Platform",
     "cls": "AI",
     "technology": "Nvidia L4",
-    "stage": "Deployment",
-    "due": "2026 Q4",
+    "stage": "Pre-Production",
+    "due": null,
     "cpo": "TGA",
     "tpo": "GBU",
     "description": "ვირტუალური მანქანა თავისი დედიქეითედ ჯიპიუთი.",
     "portalName": null,
-    "pddf": "HD",
+    "pddf": "Pilot",
     "pddfUrl": null,
-    "statusUpdate": null,
-    "whereUsed": null
+    "statusUpdate": "ამჟამად NVIDIA L4 ვიდეო კარტა არის ხელმისაწვდომი",
+    "whereUsed": "Universal Cloud"
   },
   {
     "n": 12,
