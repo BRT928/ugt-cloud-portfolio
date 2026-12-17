@@ -39,6 +39,13 @@
     }
   ],
   "products": {
+    "11": {
+      "checklist": {
+        "pricing": "done"
+      },
+      "features": [],
+      "initiatives": []
+    },
     "43": {
       "checklist": {
         "description": "done",
