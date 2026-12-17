@@ -17,7 +17,7 @@
     ["headProducts", "Platform", "multi", "wide", "headProducts"], ["group", "Category", "select", null, "group"], ["cls", "Class", "select", null, "cls"],
     ["technology", "Technology / vendor", "text"], ["stage", "Stage", "select", null, "stage"], ["due", "Due (quarter)", "quarter"],
     ["cpo", "CPO (commercial owner)", "select", null, "cpo", "Unassigned"], ["tpo", "TPO (technical owner)", "select", null, "tpo", "Unassigned"], ["portalName", "Portal name", "text"],
-    ["description", "Description", "area", "wide"], ["features", "Feature tags", "multi", "wide", "featureTags"],
+    ["description", "Description", "area", "wide"],
     ["pddf", "PDDF phase", "select", null, "pddf", "Not set"], ["pddfUrl", "PDDF PDF link", "text"],
     ["whereUsed", "Where can it be used", "where", "wide"], ["statusUpdate", "Status update", "area", "wide"]
   ];
@@ -224,7 +224,7 @@
   var OPT_LISTS = [
     ["stage", "Stage (product lifecycle)"], ["type", "Type"], ["headProducts", "Platform (head products)"],
     ["group", "Category"], ["cls", "Class"], ["cpo", "CPO (commercial owner)"], ["tpo", "TPO (technical owner)"],
-    ["pddf", "PDDF phase"], ["whereUsed", "Where can it be used"], ["due", "Due (quarters)"], ["featureTags", "Feature tags"],
+    ["pddf", "PDDF phase"], ["whereUsed", "Where can it be used"], ["due", "Due (quarters)"],
     ["featureStage", "Feature stage"], ["featureOwner", "Feature owner"], ["initiativeStage", "Initiative stage"], ["decision", "Initiative decision"]
   ];
   var NEW = "__new__";
@@ -546,7 +546,7 @@
       function (p) { selP = p.n; history.replaceState(null, "", "#p=" + p.n); render(); },
       function (p) { return cur && p === cur; }, "+ Add product", function () {
         var n = prods.reduce(function (m, p) { return Math.max(m, p.n || 0); }, 0) + 1;
-        prods.push({ n: n, product: "New product", headProducts: [], type: "Product", group: null, cls: null, technology: "", stage: "Pipeline", due: null, cpo: null, tpo: null, description: null, portalName: null, features: [], pddf: null, pddfUrl: null, statusUpdate: null, whereUsed: null });
+        prods.push({ n: n, product: "New product", headProducts: [], type: "Product", group: null, cls: null, technology: "", stage: "Pipeline", due: null, cpo: null, tpo: null, description: null, portalName: null, pddf: null, pddfUrl: null, statusUpdate: null, whereUsed: null });
         selP = n; changed(); render();
       });
     var right = el("div");
@@ -674,7 +674,7 @@
       function (p, i) { selJ = i; render(); }, function (p, i) { return i === selJ; }, "+ Add internal project", function () {
         var used = {}; arr.forEach(function (p) { used[p.id] = 1; });
         var id = "new-project", k = 2; while (used[id]) id = "new-project-" + (k++);
-        arr.push({ n: arr.length + 1, product: "New project", headProducts: [], type: "Tools", group: null, cls: null, technology: "", stage: "Pipeline", due: null, cpo: null, tpo: null, description: null, portalName: null, features: [], pddf: null, pddfUrl: null, statusUpdate: null, whereUsed: null, id: id });
+        arr.push({ n: arr.length + 1, product: "New project", headProducts: [], type: "Tools", group: null, cls: null, technology: "", stage: "Pipeline", due: null, cpo: null, tpo: null, description: null, portalName: null, pddf: null, pddfUrl: null, statusUpdate: null, whereUsed: null, id: id });
         selJ = arr.length - 1; changed(); render();
       });
     var right = el("div");

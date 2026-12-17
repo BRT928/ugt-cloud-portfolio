@@ -168,7 +168,6 @@ GLOSSARY = [
     ("Internal projects", "Internal tools, portal work and platform projects tracked in a second table on the ALL sheet. They are not commercial products and are listed under Internal projects."),
     ("Category", "Commercial grouping, for example Cloud Platform, VPS or Object Storages."),
     ("Class", "Technical class, for example Compute, Network, Storage or Backup."),
-    ("Features", "Short tags for notable capabilities of the line."),
     ("CPO — Commercial Product Owner", "The person accountable for the commercial offer: positioning, packaging and go-to-market."),
     ("TPO — Technical Product Owner", "The person accountable for technical delivery, architecture and operational readiness."),
     ("Production", "Live / operational product."),
@@ -435,7 +434,7 @@ def feature_tags_html(p: dict) -> str:
     feats = p.get("features") or []
     if not feats:
         return ""
-    return '<div class="feat-tags">' + "".join(f'<span class="feat-tag">{esc(f)}</span>' for f in feats) + "</div>"
+    return ""  # Feature tags removed from the site (17 Dec 2026)
 
 
 
@@ -751,7 +750,7 @@ def fattrs(p: dict) -> str:
     text = " ".join(str(x) for x in [p["product"], p.get("type") or "", p.get("group") or "", p.get("cls") or "",
                     p.get("category") or "", p["stage"], p.get("due") or "",
                     p.get("technology") or "", p.get("cpo") or "", p.get("tpo") or "", p.get("description") or "",
-                    p.get("portalName") or "", p.get("pddf") or "", " ".join(p.get("features") or []),
+                    p.get("portalName") or "", p.get("pddf") or "",
                     " ".join(heads), p.get("whereUsed") or "", p.get("statusUpdate") or ""]).lower()
     typ = p.get("type") or "Unspecified"
     nid = p.get("n") if p.get("n") is not None else p.get("id") or ""
@@ -828,7 +827,6 @@ def product_table_rows(products: list[dict], base: str = ".", include_notes: boo
                 bits.append(f'<span class="ka">{esc(p["statusUpdate"])}</span>')
             note_cell = f"<td>{'<br/>'.join(bits) if bits else '—'}</td>"
         typ = type_badge_html(p) or "—"
-        feats = ", ".join(p.get("features") or []) or "—"
         rows.append(
             f"<tr{fattrs(p)}>"
             f'<td><a href="{item_href(p, base)}"><strong>{esc(p["product"])}</strong></a></td>'
@@ -841,7 +839,6 @@ def product_table_rows(products: list[dict], base: str = ".", include_notes: boo
             f"<td>{esc(p['cpo'] or 'Unassigned')}</td>"
             f"<td>{esc(p['tpo'] or 'Unassigned')}</td>"
             f"<td>{esc(p['technology'] or '—')}</td>"
-            f"<td>{esc(feats)}</td>"
             f"<td>{esc(p.get('portalName') or '—')}</td>"
             f"<td>{pddf_html(p)}</td>"
             f"<td>{esc(p.get('whereUsed') or '—')}</td>"
@@ -854,7 +851,7 @@ def product_table_rows(products: list[dict], base: str = ".", include_notes: boo
 PRODUCT_TABLE_HEAD = (
     "<th>Product</th><th>Type</th><th>Category</th><th>Class</th><th>Platform</th>"
     "<th>Stage</th><th>Due</th><th>CPO</th><th>TPO</th><th>Technology</th>"
-    "<th>Features</th><th>Portal name</th><th>PDDF phase</th>"
+    "<th>Portal name</th><th>PDDF phase</th>"
     "<th>Where can it be used</th><th>Notes</th>"
 )
 
@@ -1891,7 +1888,7 @@ function matches(p) {
   if (state.pddf === "__notset__") { if (p.pddf) return false; }
   else if (state.pddf && p.pddf !== state.pddf) return false;
   if (state.q) {
-    const hay = [p.product, p.type || "", p.group || "", p.cls || p.category, p.stage, p.due || "", p.technology || "", p.cpo || "", p.tpo || "", p.statusUpdate || "", p.whereUsed || "", p.description || "", p.portalName || "", p.pddf || "", ...(p.features || []), ...(p.headProducts || [])].join(" ").toLowerCase();
+    const hay = [p.product, p.type || "", p.group || "", p.cls || p.category, p.stage, p.due || "", p.technology || "", p.cpo || "", p.tpo || "", p.statusUpdate || "", p.whereUsed || "", p.description || "", p.portalName || "", p.pddf || "", ...(p.headProducts || [])].join(" ").toLowerCase();
     if (!hay.includes(state.q)) return false;
   }
   return true;
@@ -1948,7 +1945,7 @@ function render() {
       <div class="meta">${esc(meta)}</div>
       <div class="heads">${(p.headProducts||[]).map(h=>`<span class="pill">${esc(h)}</span>`).join("")}</div>
       <div class="meta">${esc(p.due || "Unscheduled")}${p.technology ? " · " + esc(p.technology) : ""}</div>
-      ${featTags(p)}
+      
       ${p.description ? `<p class="card-desc ka" title="${esc(p.description)}">${esc(p.description)}</p>` : ""}
       ${where}
       ${note}
@@ -1971,7 +1968,6 @@ function render() {
       <td>${esc(p.cpo || "Unassigned")}</td>
       <td>${esc(p.tpo || "Unassigned")}</td>
       <td>${esc(p.technology || "—")}</td>
-      <td>${esc((p.features || []).join(", ") || "—")}</td>
       <td>${esc(p.portalName || "—")}</td>
       <td>${p.pddfUrl ? `<a href="${esc(p.pddfUrl)}" target="_blank" rel="noopener">📄 ${esc(/^https?:/.test(p.pddf||"") ? "PDF" : pddfLabel(p.pddf))}</a>` : esc(pddfLabel(p.pddf))}</td>
       <td>${esc(p.whereUsed || "—")}</td>
@@ -2073,7 +2069,7 @@ def products_catalog_body(title: str, lede: str, eyebrow: str = "2026 register")
 """ + view_toggle_bar() + f"""
       <div class="cards view-cards-target" id="cards"></div>
       <div class="table-wrap view-table-target"><table>
-        <thead><tr><th>Product</th><th>Type</th><th>Description</th><th>Category</th><th>Class</th><th>Platform</th><th>Stage</th><th>Due</th><th>CPO</th><th>TPO</th><th>Technology</th><th>Features</th><th>Portal name</th><th>PDDF phase</th><th>Where can it be used</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Product</th><th>Type</th><th>Description</th><th>Category</th><th>Class</th><th>Platform</th><th>Stage</th><th>Due</th><th>CPO</th><th>TPO</th><th>Technology</th><th>Portal name</th><th>PDDF phase</th><th>Where can it be used</th><th>Notes</th></tr></thead>
         <tbody id="tbody"></tbody>
       </table></div>
       <div class="empty" id="empty" hidden>No products match these filters.</div>
@@ -2576,7 +2572,7 @@ bind();
 PROJECT_TABLE_HEAD = (
     "<th>Project</th><th>Type</th><th>Description</th><th>Category</th>"
     "<th>Stage</th><th>Due</th><th>CPO</th><th>TPO</th><th>Technology</th>"
-    "<th>Features</th><th>Phase</th>"
+    "<th>Phase</th>"
 )
 
 PROJECTS_JS = r"""
@@ -2621,7 +2617,7 @@ function matches(p) {
   if (state.pddf === "__notset__") { if (p.pddf) return false; }
   else if (state.pddf && p.pddf !== state.pddf) return false;
   if (state.q) {
-    const hay = [p.product, p.type || "", p.group || "", p.stage, p.due || "", p.technology || "", p.cpo || "", p.tpo || "", p.description || "", p.pddf || "", ...(p.features || [])].join(" ").toLowerCase();
+    const hay = [p.product, p.type || "", p.group || "", p.stage, p.due || "", p.technology || "", p.cpo || "", p.tpo || "", p.description || "", p.pddf || ""].join(" ").toLowerCase();
     if (!hay.includes(state.q)) return false;
   }
   return true;
@@ -2669,7 +2665,7 @@ function render() {
       <div class="card-top"><div><div class="card-title">${esc(p.product)}</div></div><span class="card-badges">${typeBadge(p)}<span class="badge ${badgeClass(p.stage)}">${esc(p.stage)}</span></span></div>
       <div class="meta">${esc(meta)}</div>
       <div class="meta">${esc(p.due || "Unscheduled")}${p.technology ? " · " + esc(p.technology) : ""}${p.pddf ? " · " + esc(pddfLabel(p.pddf)) : ""}</div>
-      ${featTags(p)}
+      
       ${p.description ? `<p class="card-desc ka" title="${esc(p.description)}">${esc(p.description)}</p>` : ""}
       <div class="owners">${ownerChip(p.cpo,"CPO")}${ownerChip(p.tpo,"TPO")}</div>
     </article>`;
@@ -2686,7 +2682,6 @@ function render() {
       <td>${esc(p.cpo || "Unassigned")}</td>
       <td>${esc(p.tpo || "Unassigned")}</td>
       <td>${esc(p.technology || "—")}</td>
-      <td>${esc((p.features || []).join(", ") || "—")}</td>
       <td>${esc(pddfLabel(p.pddf))}</td>
     </tr>`;
   }).join("");

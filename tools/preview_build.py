@@ -52,7 +52,7 @@ def normalise(products, projects):
         q["headProducts"] = heads or ["Unplaced"]
         q["cls"] = q.get("cls") or q.get("category") or None
         q["category"] = q["cls"]
-        q["features"] = [B.display_spelling(f) for f in (q.get("features") or []) if f]
+        q.pop("features", None)  # Feature tags field removed
         q["technology"] = B.display_spelling(q.get("technology") or "") or ""
         if q.get("portalName"):
             q["portalName"] = B.display_spelling(q["portalName"])
@@ -73,7 +73,7 @@ def normalise(products, projects):
         q["headProducts"] = [h for h in (q.get("headProducts") or []) if h]
         q["cls"] = q.get("cls") or q.get("category") or None
         q["category"] = q["cls"]
-        q["features"] = [f for f in (q.get("features") or []) if f]
+        q.pop("features", None)  # Feature tags field removed
         q["technology"] = q.get("technology") or ""
         for k in ("type", "group", "due", "cpo", "tpo", "description", "pddf", "pddfUrl", "statusUpdate", "whereUsed", "portalName"):
             q[k] = q.get(k) or None
