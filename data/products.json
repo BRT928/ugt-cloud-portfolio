@@ -1584,15 +1584,15 @@
     "group": "Backup",
     "cls": "Backup",
     "technology": "Veeam",
-    "stage": "Deployment",
+    "stage": "Pre-Production",
     "due": "2027 Q1",
     "cpo": "TGA",
     "tpo": "SME",
-    "description": null,
+    "description": "Veeam Data Cloud for Microsoft 365 არის მართვადი SaaS (Software-as-a-Service) სარეზერვო ასლებისა და აღდგენის გადაწყვეტა, რომელიც შექმნილია თქვენი ორგანიზაციის კრიტიკული ბიზნეს მონაცემების დასაცავად Microsoft 365 გარემოში (Exchange Online, SharePoint Online, OneDrive for Business და Microsoft Teams).\n\nVeeam Data Cloud Foundation for M365, რომელიც უზრუნველყოფს სარეზერვო კოპირებასა და აღდგენას;\nVeeam Data Cloud Advanced for M365 & Entra ID, სადაც Foundation-ს ემატება Entra ID-ის სარეზერვო ასლების საშუალება;\nVeeam Data Cloud Premium for M365 & Entra ID Per User License, რომელიც მოიცავს Foundation-ს, Entra ID-ის და მოიცავს ულტრასწრაფ აღდგენას (Express);",
     "portalName": "Veeam Data Cloud For Microsoft 365 | 11-007",
     "pddf": "Pilot",
     "pddfUrl": null,
-    "statusUpdate": null,
+    "statusUpdate": "API უნდა გადავაბათ ჰოსტბილს და იუზიჯით დაიბილოს",
     "whereUsed": null
   }
 ]
