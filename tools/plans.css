@@ -95,3 +95,11 @@
 .ed-auth ol { font-size:.9rem; line-height:1.6; }
 .ed-auth code { background:var(--secondary); padding:.05rem .35rem; border-radius:5px; font-size:.85em; }
 .ed-hidden { display:none !important; }
+/* dropdowns / quarter picker / options tab */
+.ed-quarter { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+.ed-quarter select { width:auto !important; min-width:5.2rem; flex:1 1 5.2rem; }
+.ed-keep { display:inline-block; font-size:.75rem; font-weight:500; text-transform:none; letter-spacing:0; color:#7A5C0A; background:#FBF3D5; border-radius:6px; padding:.15rem .45rem; margin:.15rem 0; }
+.ed-heads .chip.ed-new { border:1px dashed var(--accent); background:transparent; color:var(--accent); cursor:pointer; }
+.ed-optrow { grid-template-columns:1fr auto; }
+.ed-optlist h3 { font-size:1rem; }
+.ed select.ed-select { cursor:pointer; }

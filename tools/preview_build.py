@@ -149,8 +149,8 @@ def plans_html(p):
     if feats:
         fr = []
         for f in feats:
-            stg = f.get("stage") if f.get("stage") in FEATURE_STAGES else "Idea"
-            idx = FEATURE_STAGES.index(stg)
+            stg = f.get("stage") or "Idea"
+            idx = FEATURE_STAGES.index(stg) if stg in FEATURE_STAGES else 0
             steps = "".join(
                 f'<span class="step {"on" if i < idx else ("cur" if i == idx else "")}" title="{esc(s)}"><i></i><b>{esc(s)}</b></span>'
                 for i, s in enumerate(FEATURE_STAGES))
@@ -169,7 +169,7 @@ def plans_html(p):
     if inits:
         ir = []
         for x in inits:
-            stg = x.get("stage") if x.get("stage") in INITIATIVE_STAGES else "Idea"
+            stg = x.get("stage") or "Idea"
             reason = (f'<div class="init-reason"><span class="where-label">Reason</span><span class="ka">{esc(x["reason"])}</span></div>' if x.get("reason") else "")
             bits = []
             if x.get("estimate"):
@@ -286,11 +286,29 @@ def build_edit(products, updated):
     return B.shell("edit", "Edit", body, products, updated, extra_js=js)
 
 
+def apply_stage_options(options):
+    """Feature / initiative stages follow data/options.json order; stages used in plans are never dropped."""
+    global FEATURE_STAGES, INITIATIVE_STAGES
+    used_f, used_i = [], []
+    for pl in (PLANS.get("products") or {}).values():
+        used_f += [f.get("stage") for f in (pl.get("features") or []) if f.get("stage")]
+        used_i += [x.get("stage") for x in (pl.get("initiatives") or []) if x.get("stage")]
+    def merge(base, listed, used):
+        out = [x for x in (listed or base) if isinstance(x, str) and x.strip()]
+        for x in list(base) + list(used):
+            if x not in out:
+                out.append(x)
+        return out
+    FEATURE_STAGES = merge(FEATURE_STAGES, (options or {}).get("featureStage"), used_f)
+    INITIATIVE_STAGES = merge(INITIATIVE_STAGES, (options or {}).get("initiativeStage"), used_i)
+
+
 def main():
     global PLANS, ITEMS
     products, projects = normalise(load("products.json", []), load("projects.json", []))
     PLANS = load("plans.json", {})
     ITEMS = [it for it in (PLANS.get("checklistItems") or []) if it.get("id") and it.get("label")]
+    apply_stage_options(load("options.json", {}))
     ns = [p["n"] for p in products]
     dup = [n for n, c in Counter(ns).items() if c > 1]
     if dup:

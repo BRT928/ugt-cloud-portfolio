@@ -5,7 +5,7 @@
   var REPO = window.UGT_REPO || "BRT928/ugt-cloud-portfolio";
   var API = "https://api.github.com/repos/" + REPO + "/contents/";
   var TOKEN_KEY = "ugt-preview-token";
-  var FILES = { products: "data/products.json", projects: "data/projects.json", plans: "data/plans.json" };
+  var FILES = { products: "data/products.json", projects: "data/projects.json", plans: "data/plans.json", options: "data/options.json" };
   var STAGES = ["Production", "Pre-Production", "Deployment", "Development", "Pre-Development", "Wishlist", "Pipeline", "Terminated"];
   var HEADS = ["Universal Cloud", "Public Cloud", "Private Cloud", "Colocation", "SMB", "Bare Metal", "Standalone", "Cross-portfolio"];
   var TYPES = ["", "Product", "Sub-Prod", "Tools", "Solution"];
@@ -13,18 +13,18 @@
   var INIT_STAGES = ["Idea", "Evaluation", "Approved", "Rejected", "Parked"];
   var CHECK = [["done", "Done"], ["progress", "In progress"], ["missing", "Missing"]];
   var FIELDS = [
-    ["n", "Line # (number)", "number"], ["product", "Product name", "text"], ["type", "Type", "type"],
-    ["headProducts", "Platform", "heads", "wide"], ["group", "Category", "text"], ["cls", "Class", "text"],
-    ["technology", "Technology / vendor", "text"], ["stage", "Stage", "stage"], ["due", "Due (e.g. 2027 Q1)", "text"],
-    ["cpo", "CPO (commercial owner)", "text"], ["tpo", "TPO (technical owner)", "text"], ["portalName", "Portal name", "text"],
-    ["description", "Description", "area", "wide"], ["features", "Feature tags (one per line)", "lines", "wide"],
-    ["pddf", "PDDF phase", "text"], ["pddfUrl", "PDDF PDF link", "text"],
-    ["whereUsed", "Where can it be used", "area", "wide"], ["statusUpdate", "Status update", "area", "wide"]
+    ["n", "Line # (number)", "number"], ["product", "Product name", "text"], ["type", "Type", "select", null, "type"],
+    ["headProducts", "Platform", "multi", "wide", "headProducts"], ["group", "Category", "select", null, "group"], ["cls", "Class", "select", null, "cls"],
+    ["technology", "Technology / vendor", "text"], ["stage", "Stage", "select", null, "stage"], ["due", "Due (quarter)", "quarter"],
+    ["cpo", "CPO (commercial owner)", "select", null, "cpo", "Unassigned"], ["tpo", "TPO (technical owner)", "select", null, "tpo", "Unassigned"], ["portalName", "Portal name", "text"],
+    ["description", "Description", "area", "wide"], ["features", "Feature tags", "multi", "wide", "featureTags"],
+    ["pddf", "PDDF phase", "select", null, "pddf", "Not set"], ["pddfUrl", "PDDF PDF link", "text"],
+    ["whereUsed", "Where can it be used", "where", "wide"], ["statusUpdate", "Status update", "area", "wide"]
   ];
 
-  var data = { products: [], projects: [], plans: {} };
-  var base = { products: "", projects: "", plans: "" };   // text as loaded / last saved
-  var sha = { products: null, projects: null, plans: null };
+  var data = { products: [], projects: [], plans: {}, options: {} };
+  var base = { products: "", projects: "", plans: "", options: "" };   // text as loaded / last saved
+  var sha = { products: null, projects: null, plans: null, options: null };
   var tab = "products", selP = null, selJ = 0, q = "";
   var login = null, busy = false;
 
@@ -84,12 +84,16 @@
   function loadAll() {
     setMsg("Loading data…");
     var keys = Object.keys(FILES);
+    function soft(k, pr) { // options.json is optional until first saved
+      if (k !== "options") return pr;
+      return pr.then(function (r) { return r; }, function () { return { sha: null, text: "{}" }; });
+    }
     var p = login
-      ? Promise.all(keys.map(getRemote))
+      ? Promise.all(keys.map(function (k) { return soft(k, getRemote(k)); }))
       : Promise.all(keys.map(function (k) {
-          return fetch(FILES[k] + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+          return soft(k, fetch(FILES[k] + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
             if (!r.ok) throw new Error(FILES[k] + " → HTTP " + r.status); return r.text();
-          }).then(function (t) { return { sha: null, text: t }; });
+          }).then(function (t) { return { sha: null, text: t }; }));
         }));
     return p.then(function (res) {
       res.forEach(function (r, i) {
@@ -97,6 +101,9 @@
       });
       if (!data.plans.products) data.plans.products = {};
       if (!data.plans.checklistItems) data.plans.checklistItems = [];
+      if (!data.options || typeof data.options !== "object" || Array.isArray(data.options)) data.options = {};
+      base.options = ser(data.options);
+      normaliseOptions();
       var m = /#p=(\d+)/.exec(location.hash);
       if (m && data.products.some(function (x) { return String(x.n) === m[1]; })) selP = Number(m[1]);
       if (selP === null && data.products.length) selP = data.products[0].n;
@@ -195,6 +202,7 @@
   $("ed-discard").addEventListener("click", function () {
     if (!confirm("Discard all unsaved changes?")) return;
     Object.keys(FILES).forEach(function (k) { data[k] = JSON.parse(base[k]); });
+    normaliseOptions();
     render(); refreshBar(); setMsg("Changes discarded.");
   });
   window.addEventListener("beforeunload", function (e) { if (dirtyKeys().length) { e.preventDefault(); e.returnValue = ""; } });
@@ -208,31 +216,280 @@
     });
   });
 
+
+  // ---------- option lists (data/options.json) ----------
+  function normaliseOptions() {
+    if (!data.options || typeof data.options !== "object" || Array.isArray(data.options)) data.options = {};
+  }
+  var OPT_LISTS = [
+    ["stage", "Stage (product lifecycle)"], ["type", "Type"], ["headProducts", "Platform (head products)"],
+    ["group", "Category"], ["cls", "Class"], ["cpo", "CPO (commercial owner)"], ["tpo", "TPO (technical owner)"],
+    ["pddf", "PDDF phase"], ["whereUsed", "Where can it be used"], ["due", "Due (quarters)"], ["featureTags", "Feature tags"],
+    ["featureStage", "Feature stage"], ["featureOwner", "Feature owner"], ["initiativeStage", "Initiative stage"], ["decision", "Initiative decision"]
+  ];
+  var NEW = "__new__";
+  function fixSpell(s) { return typeof s === "string" ? s.replace(/\bStandart\b/g, "Standard") : s; }
+  function escRe(s) { return s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&"); }
+  function optList(list) {
+    if (!data.options || typeof data.options !== "object") data.options = {};
+    if (!Array.isArray(data.options[list])) data.options[list] = [];
+    return data.options[list];
+  }
+  function addOption(list, v) {
+    v = fixSpell((v || "").trim());
+    if (!v) return null;
+    var L = optList(list);
+    var hit = L.filter(function (x) { return x.toLowerCase() === v.toLowerCase(); })[0];
+    if (hit) return hit;
+    L.push(v); changed();
+    return v;
+  }
+  function askNew(list) {
+    var v = prompt("+ ახალი / Add new:");
+    if (v === null) return null;
+    return addOption(list, v);
+  }
+  // ---------- where used ----------
+  var WHERE_KNOWN = ["Universal Cloud", "Public Cloud", "Private Cloud", "Colocation", "SMB", "Bare Metal", "Standalone", "Cross-portfolio"];
+  function parseWhere(text) {
+    var raw0 = (text || "").trim();
+    if (!raw0) return { sel: [], raw: false };
+    if (/everywhere|every platform/i.test(raw0)) return { sel: ["Everywhere, in every platform"], raw: false };
+    var rest = raw0, found = [];
+    var known = WHERE_KNOWN.slice();
+    ((data.options && data.options.whereUsed) || []).forEach(function (x) { if (known.indexOf(x) < 0 && x !== "Everywhere, in every platform") known.push(x); });
+    known.sort(function (a, b) { return b.length - a.length; }).forEach(function (name) {
+      var re = new RegExp(name.trim().split(/\s+/).map(escRe).join("\\s*"), "ig");
+      if (re.test(rest)) { found.push(name); rest = rest.replace(re, " "); }
+    });
+    if (rest.replace(/[\s,;\/+&|.-]+/g, "") !== "") return { sel: [], raw: true, text: raw0 };
+    var order = WHERE_KNOWN.concat(((data.options && data.options.whereUsed) || []));
+    found.sort(function (a, b) { return (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99); });
+    return { sel: found, raw: false };
+  }
+
+  // ---------- quarters ----------
+  function toQuarter(v) {
+    if (v === null || v === undefined) return null;
+    var s = String(v).trim(), m;
+    if ((m = /^(\d{4})\s*[-\/]?\s*Q\s*([1-4])$/i.exec(s)) || (m = /^(\d{4})\s+([1-4])\s*Q$/i.exec(s))) return m[1] + " Q" + m[2];
+    if ((m = /^Q\s*([1-4])\s*[-\/,]?\s*(\d{4})$/i.exec(s))) return m[2] + " Q" + m[1];
+    if ((m = /^(\d{4})[-\/.](\d{1,2})(?:[-\/.](\d{1,2}))?(?:[T ].*)?$/.exec(s))) {
+      var mo = +m[2]; if (mo >= 1 && mo <= 12) return m[1] + " Q" + Math.ceil(mo / 3);
+    }
+    if ((m = /^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/.exec(s))) {
+      var a = +m[1], b = +m[2];
+      if (a > 12 && b <= 12) return m[3] + " Q" + Math.ceil(b / 3);
+      if (b > 12 && a <= 12) return m[3] + " Q" + Math.ceil(a / 3);
+      return null; // ambiguous day/month
+    }
+    var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    if ((m = /^([A-Za-z]{3,9})\.?\s+(\d{4})$/.exec(s)) && MON[m[1].slice(0, 3).toLowerCase()]) return m[2] + " Q" + Math.ceil(MON[m[1].slice(0, 3).toLowerCase()] / 3);
+    if ((m = /^(\d{4})\s+([A-Za-z]{3,9})\.?$/.exec(s)) && MON[m[2].slice(0, 3).toLowerCase()]) return m[1] + " Q" + Math.ceil(MON[m[2].slice(0, 3).toLowerCase()] / 3);
+    return null;
+  }
+
+  // values used in the data, so nothing already in use disappears from a dropdown
+  function planRows() {
+    var plans = (data.plans && data.plans.products) || {};
+    return Object.keys(plans).map(function (k) { return plans[k] || {}; });
+  }
+  function usedValues(list) {
+    var out = [], A = data.products.concat(data.projects), rows = planRows();
+    function add(v) { if (typeof v === "string" && v.trim()) out.push(v.trim()); }
+    if (list === "headProducts") A.forEach(function (p) { (p.headProducts || []).forEach(add); });
+    else if (list === "featureTags") A.forEach(function (p) { (p.features || []).forEach(add); });
+    else if (list === "whereUsed") A.forEach(function (p) { parseWhere(p.whereUsed).sel.forEach(add); });
+    else if (list === "featureStage") rows.forEach(function (r) { (r.features || []).forEach(function (f) { add(f.stage); }); });
+    else if (list === "featureOwner") rows.forEach(function (r) { (r.features || []).forEach(function (f) { add(f.owner); }); });
+    else if (list === "initiativeStage") rows.forEach(function (r) { (r.initiatives || []).forEach(function (f) { add(f.stage); }); });
+    else if (list === "decision") rows.forEach(function (r) { (r.initiatives || []).forEach(function (f) { add(f.decision); }); });
+    else if (list === "due") { A.forEach(function (p) { add(toQuarter(p.due)); }); rows.forEach(function (r) { (r.features || []).forEach(function (f) { add(toQuarter(f.due)); }); }); }
+    else A.forEach(function (p) { add(p[list]); });
+    return out;
+  }
+  function choices(list, current) {
+    var out = [];
+    function add(v) { if (v && out.indexOf(v) < 0) out.push(v); }
+    ((data.options && data.options[list]) || []).forEach(add);
+    usedValues(list).forEach(add);
+    (Array.isArray(current) ? current : [current]).forEach(function (c) { if (typeof c === "string") add(c.trim()); });
+    return out;
+  }
+  var PLAN_LISTS = ["featureStage", "featureOwner", "initiativeStage", "decision"];
+  function usageCount(list, v) {
+    var n = 0, A = data.products.concat(data.projects), rows = planRows();
+    function eq(x) { return typeof x === "string" && x.trim() === v; }
+    rows.forEach(function (r) {
+      if (list === "featureStage") (r.features || []).forEach(function (f) { if (eq(f.stage)) n++; });
+      if (list === "featureOwner") (r.features || []).forEach(function (f) { if (eq(f.owner)) n++; });
+      if (list === "initiativeStage") (r.initiatives || []).forEach(function (f) { if (eq(f.stage)) n++; });
+      if (list === "decision") (r.initiatives || []).forEach(function (f) { if (eq(f.decision)) n++; });
+      if (list === "due") (r.features || []).forEach(function (f) { if (toQuarter(f.due) === v || eq(f.due)) n++; });
+    });
+    A.forEach(function (p) {
+      if (list === "headProducts") { if ((p.headProducts || []).some(eq)) n++; }
+      else if (list === "featureTags") { if ((p.features || []).some(eq)) n++; }
+      else if (list === "whereUsed") { if (parseWhere(p.whereUsed).sel.indexOf(v) >= 0) n++; }
+      else if (list === "due") { if (toQuarter(p.due) === v || eq(p.due)) n++; }
+      else if (PLAN_LISTS.indexOf(list) < 0 && eq(p[list])) n++;
+    });
+    return n;
+  }
+  // rename (newV) or remove (newV = null) a value everywhere it is stored
+  function replaceEverywhere(list, oldV, newV) {
+    var A = data.products.concat(data.projects), rows = planRows();
+    function rep(x) { return typeof x === "string" && x.trim() === oldV ? newV : x; }
+    function repArr(a) {
+      if (!Array.isArray(a)) return a;
+      var out = [];
+      a.forEach(function (x) { var y = rep(x); if (y !== null && y !== "" && out.indexOf(y) < 0) out.push(y); });
+      return out;
+    }
+    A.forEach(function (p) {
+      if (list === "headProducts") p.headProducts = repArr(p.headProducts);
+      else if (list === "featureTags") p.features = repArr(p.features);
+      else if (list === "whereUsed") {
+        var w = parseWhere(p.whereUsed);
+        if (!w.raw && w.sel.indexOf(oldV) >= 0) {
+          var sel = repArr(w.sel);
+          p.whereUsed = sel.length ? (sel.length === 1 && sel[0] === "Everywhere, in every platform" ? sel[0] : sel.join("\n")) : null;
+        }
+      } else if (list === "due") {
+        if (toQuarter(p.due) === oldV || (typeof p.due === "string" && p.due.trim() === oldV)) p.due = newV;
+      } else if (PLAN_LISTS.indexOf(list) < 0 && typeof p[list] === "string" && p[list].trim() === oldV) p[list] = newV;
+    });
+    rows.forEach(function (r) {
+      (r.features || []).forEach(function (f) {
+        if (list === "featureStage" && typeof f.stage === "string" && f.stage.trim() === oldV) f.stage = newV || "";
+        if (list === "featureOwner" && typeof f.owner === "string" && f.owner.trim() === oldV) f.owner = newV || "";
+        if (list === "due" && (toQuarter(f.due) === oldV || (typeof f.due === "string" && f.due.trim() === oldV))) f.due = newV || "";
+      });
+      (r.initiatives || []).forEach(function (f) {
+        if (list === "initiativeStage" && typeof f.stage === "string" && f.stage.trim() === oldV) f.stage = newV || "";
+        if (list === "decision" && typeof f.decision === "string" && f.decision.trim() === oldV) f.decision = newV || "";
+      });
+    });
+  }
+
+  function quarterPicker(get, set, rerender) {
+    var wrap = el("div", { class: "ed-quarter" });
+    var v = get(), s = v === null || v === undefined ? "" : String(v);
+    var qv = toQuarter(s);
+    var unmapped = s.trim() !== "" && !qv;
+    var year = el("select", { class: "ed-qy", "aria-label": "Year" }), q = el("select", { class: "ed-qq", "aria-label": "Quarter" });
+    var years = {};
+    var now = new Date().getFullYear();
+    for (var y = now - 1; y <= now + 5; y++) years[y] = 1;
+    choices("due").forEach(function (d) { var m = /^(\d{4}) Q[1-4]$/.exec(d); if (m) years[+m[1]] = 1; });
+    if (qv) years[+qv.slice(0, 4)] = 1;
+    year.appendChild(el("option", { value: "" }, ["Year"]));
+    Object.keys(years).map(Number).sort().forEach(function (yy) { year.appendChild(el("option", { value: String(yy) }, [String(yy)])); });
+    q.appendChild(el("option", { value: "" }, ["Quarter"]));
+    ["Q1", "Q2", "Q3", "Q4"].forEach(function (x) { q.appendChild(el("option", { value: x }, [x])); });
+    if (qv) { year.value = qv.slice(0, 4); q.value = qv.slice(5); }
+    function upd() {
+      if (year.value && q.value) { var nv = year.value + " " + q.value; set(nv); addOption("due", nv); rerender && rerender(); }
+      else if (!year.value && !q.value) { set(null); rerender && rerender(); }
+    }
+    year.addEventListener("change", upd); q.addEventListener("change", upd);
+    wrap.appendChild(year); wrap.appendChild(q);
+    if (qv && s !== qv) wrap.appendChild(el("span", { class: "ed-help", text: "saved as “" + s + "” → " + qv + " when changed" }));
+    if (unmapped) wrap.appendChild(el("span", { class: "ed-keep", title: "Kept as written because it is not a clear quarter", text: "ახლა / current: “" + s + "”" }));
+    return wrap;
+  }
+
+  // ---------- dropdown widgets ----------
+  function selectWidget(list, get, set, rerender, emptyLabel) {
+    var v = get(); v = v === null || v === undefined ? "" : String(v);
+    var opts = choices(list, v);
+    var s = el("select", { class: "ed-select" });
+    s.appendChild(el("option", { value: "" }, [emptyLabel || "—"]));
+    opts.forEach(function (o) { s.appendChild(el("option", { value: o }, [o])); });
+    s.appendChild(el("option", { value: NEW }, ["+ ახალი / Add new"]));
+    s.value = v.trim();
+    s.addEventListener("change", function () {
+      if (s.value === NEW) {
+        var nv = askNew(list);
+        if (nv) set(nv);
+        rerender();
+        return;
+      }
+      set(s.value || null);
+    });
+    return s;
+  }
+  function multiWidget(list, get, set, rerender) {
+    var cur = (get() || []).slice();
+    var w = el("div", { class: "ed-heads" });
+    var all = choices(list, cur);
+    all.forEach(function (h) {
+      var on = cur.indexOf(h) >= 0;
+      var b = el("button", { type: "button", class: "chip" + (on ? " active" : "") }, [h]);
+      b.addEventListener("click", function () {
+        var c = (get() || []).slice(), i = c.indexOf(h);
+        if (i >= 0) c.splice(i, 1); else c.push(h);
+        set(all.filter(function (x) { return c.indexOf(x) >= 0; }).concat(c.filter(function (x) { return all.indexOf(x) < 0; })));
+        rerender();
+      });
+      w.appendChild(b);
+    });
+    w.appendChild(el("button", { type: "button", class: "chip ed-new", onclick: function () {
+      var nv = askNew(list); if (nv) { var c = (get() || []).slice(); if (c.indexOf(nv) < 0) c.push(nv); set(c); }
+      rerender();
+    } }, ["+ ახალი / Add new"]));
+    return w;
+  }
+  function whereWidget(rec, rerender) {
+    var w = parseWhere(rec.whereUsed);
+    var box = el("div");
+    if (w.raw) box.appendChild(el("div", { class: "ed-keep", text: "ახლა / current: “" + w.text + "” (kept as written; pick below to replace)" }));
+    var sel = w.raw ? [] : w.sel;
+    var chips = el("div", { class: "ed-heads" });
+    var all = choices("whereUsed", sel);
+    function write(c) {
+      var ordered = all.filter(function (x) { return c.indexOf(x) >= 0; });
+      rec.whereUsed = ordered.length ? (ordered.length === 1 && ordered[0] === "Everywhere, in every platform" ? ordered[0] : ordered.join("\n")) : null;
+      changed(); rerender();
+    }
+    all.forEach(function (h) {
+      var on = sel.indexOf(h) >= 0;
+      var b = el("button", { type: "button", class: "chip" + (on ? " active" : "") }, [h]);
+      b.addEventListener("click", function () {
+        var c = sel.slice(), i = c.indexOf(h);
+        if (h === "Everywhere, in every platform") c = i >= 0 ? [] : [h];
+        else { c = c.filter(function (x) { return x !== "Everywhere, in every platform"; }); if (i >= 0) c.splice(c.indexOf(h), 1); else c.push(h); }
+        write(c);
+      });
+      chips.appendChild(b);
+    });
+    chips.appendChild(el("button", { type: "button", class: "chip ed-new", onclick: function () {
+      var nv = askNew("whereUsed"); if (nv) { var c = sel.filter(function (x) { return x !== "Everywhere, in every platform"; }); if (c.indexOf(nv) < 0) c.push(nv); write(c); } else rerender();
+    } }, ["+ ახალი / Add new"]));
+    box.appendChild(chips);
+    return box;
+  }
+
   // ---------- field widgets ----------
   function fieldInput(rec, f, onChange) {
     var key = f[0], kind = f[2], v = rec[key], w;
+    var label;
     function set(val) { rec[key] = val; onChange && onChange(key); changed(); }
+    function rerender() {
+      var fresh = fieldInput(rec, f, onChange);
+      label.replaceWith(fresh);
+    }
     if (kind === "number") {
       w = el("input", { type: "number", min: "1", step: "1", value: v == null ? "" : v });
       w.addEventListener("input", function () { set(w.value === "" ? null : parseInt(w.value, 10)); });
-    } else if (kind === "type" || kind === "stage") {
-      var opts = kind === "type" ? TYPES.slice() : STAGES.slice();
-      if (v && opts.indexOf(v) < 0) opts.push(v);
-      w = el("select", null, opts.map(function (o) { return el("option", { value: o, selected: o === (v || "") }, [o || "—"]); }));
-      w.addEventListener("change", function () { set(w.value || null); });
-    } else if (kind === "heads") {
-      var cur = (v || []).slice();
-      w = el("div", { class: "ed-heads" });
-      var all = HEADS.slice(); cur.forEach(function (h) { if (all.indexOf(h) < 0) all.push(h); });
-      all.forEach(function (h) {
-        var b = el("button", { type: "button", class: "chip" + (cur.indexOf(h) >= 0 ? " active" : "") }, [h]);
-        b.addEventListener("click", function () {
-          var i = cur.indexOf(h); if (i >= 0) cur.splice(i, 1); else cur.push(h);
-          b.classList.toggle("active", i < 0);
-          set(all.filter(function (x) { return cur.indexOf(x) >= 0; }));
-        });
-        w.appendChild(b);
-      });
+    } else if (kind === "select") {
+      w = selectWidget(f[4], function () { return rec[key]; }, function (nv) { set(nv); }, rerender, f[5]);
+    } else if (kind === "multi") {
+      w = multiWidget(f[4], function () { return rec[key] || []; }, function (nv) { set(nv); }, rerender);
+    } else if (kind === "where") {
+      w = whereWidget(rec, rerender);
+    } else if (kind === "quarter") {
+      w = quarterPicker(function () { return rec[key]; }, function (nv) { set(nv); }, rerender);
     } else if (kind === "lines") {
       w = el("textarea", { rows: "3" }); w.value = (v || []).join("\n");
       w.addEventListener("input", function () { set(w.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean)); });
@@ -243,7 +500,8 @@
       w = el("input", { type: "text", value: v || "" });
       w.addEventListener("input", function () { set(w.value.trim() ? w.value : null); });
     }
-    return el("label", { class: f[3] === "wide" ? "wide" : null }, [f[1], w]);
+    label = el("label", { class: f[3] === "wide" ? "wide" : null }, [f[1], w]);
+    return label;
   }
 
   function itemList(items, label, onSel, isSel, addLabel, onAdd) {
@@ -344,10 +602,10 @@
     box.appendChild(grid);
     // features
     box.appendChild(rowsEditor("Feature roadmap", "Features you build on the product (not the product itself).", function () { return ensure().features; }, pl.features || [],
-      [["title", "Feature", "text", "wide"], ["stage", "Stage", FEATURE_STAGES], ["owner", "Owner", "text"], ["due", "Due", "text"], ["note", "Note", "text", "wide"]],
+      [["title", "Feature", "text", "wide"], ["stage", "Stage", "sel", "featureStage"], ["owner", "Owner", "sel", "featureOwner"], ["due", "Due (quarter)", "quarter"], ["note", "Note", "text", "wide"]],
       function () { return { id: uid("f"), title: "", stage: "Idea", owner: "", due: "", note: "" }; }, "+ Add feature"));
     box.appendChild(rowsEditor("Initiatives", "Ideas being evaluated. Keep rejected / parked ones with the reason.", function () { return ensure().initiatives; }, pl.initiatives || [],
-      [["title", "Initiative", "text", "wide"], ["stage", "Stage", INIT_STAGES], ["decision", "Decision", "text"], ["estimate", "Estimate / evaluation", "text", "wide"], ["reason", "Reason", "text", "wide"]],
+      [["title", "Initiative", "text", "wide"], ["stage", "Stage", "sel", "initiativeStage"], ["decision", "Decision", "sel", "decision"], ["estimate", "Estimate / evaluation", "text", "wide"], ["reason", "Reason", "text", "wide"]],
       function () { return { id: uid("i"), title: "", stage: "Idea", estimate: "", decision: "", reason: "" }; }, "+ Add initiative"));
     return box;
   }
@@ -362,9 +620,30 @@
         var r = el("div", { class: "ed-row" });
         cols.forEach(function (c) {
           var w;
-          if (Array.isArray(c[2])) {
-            w = el("select", null, c[2].map(function (o) { return el("option", { value: o, selected: o === row[c[0]] }, [o]); }));
-            w.addEventListener("change", function () { row[c[0]] = w.value; changed(); });
+          if (c[2] === "sel") {
+            (function (c) {
+              var lab;
+              function rr() { lab.replaceWith(mk()); }
+              function mk() {
+                var ww = selectWidget(c[3], function () { return row[c[0]]; }, function (nv) { row[c[0]] = nv || ""; changed(); }, rr);
+                lab = el("label", { class: c[4] === "wide" ? "wide" : null }, [c[1], ww]);
+                return lab;
+              }
+              r.appendChild(mk());
+            })(c);
+            return;
+          } else if (c[2] === "quarter") {
+            (function (c) {
+              var lab;
+              function rr() { lab.replaceWith(mk()); }
+              function mk() {
+                var ww = quarterPicker(function () { return row[c[0]]; }, function (nv) { row[c[0]] = nv || ""; changed(); }, rr);
+                lab = el("label", null, [c[1], ww]);
+                return lab;
+              }
+              r.appendChild(mk());
+            })(c);
+            return;
           } else {
             w = el("input", { type: "text", value: row[c[0]] || "" });
             w.addEventListener("input", function () { row[c[0]] = w.value; changed(); });
@@ -454,10 +733,73 @@
     main.appendChild(box);
   }
 
+
+  // ---------- options tab ----------
+  var STAGE_LISTS = ["featureStage", "initiativeStage"];
+  function renderOptions(main) {
+    var box = el("div", { class: "panel mt" }, [el("h2", { text: "Options" }),
+      el("p", { class: "ed-help", text: "Choices offered in the dropdowns. Add a new option, rename one (every product / feature / initiative that uses it is renamed too) or remove one. A value that is still used somewhere stays available in its dropdown even if removed here, so nothing in use is lost. Saved in data/options.json together with the other changes." })]);
+    OPT_LISTS.forEach(function (L) {
+      var key = L[0];
+      var sec = el("div", { class: "ed-section ed-optlist", "data-optlist": key }, [el("h3", { text: L[1] })]);
+      var stored = (data.options && data.options[key]) || [];
+      var all = choices(key);
+      if (!all.length) sec.appendChild(el("p", { class: "ed-help", text: "No options yet." }));
+      all.forEach(function (v) {
+        var inList = stored.indexOf(v) >= 0;
+        var used = usageCount(key, v);
+        var inp = el("input", { type: "text", value: v, class: "ka" });
+        function rename() {
+          var nv = fixSpell(inp.value.trim());
+          if (!nv || nv === v) { inp.value = v; return; }
+          var clash = all.filter(function (x) { return x !== v && x.toLowerCase() === nv.toLowerCase(); })[0];
+          if (clash && !confirm("“" + clash + "” already exists. Merge “" + v + "” into it?")) { inp.value = v; return; }
+          if (clash) nv = clash;
+          var Lo = optList(key), i = Lo.indexOf(v);
+          if (i >= 0) { if (Lo.indexOf(nv) >= 0) Lo.splice(i, 1); else Lo[i] = nv; }  // keep position
+          else if (Lo.indexOf(nv) < 0) Lo.push(nv);
+          replaceEverywhere(key, v, nv);
+          changed(); render();
+        }
+        inp.addEventListener("change", rename);
+        var info = el("span", { class: "ed-help", text: (used ? "used " + used + "×" : "not used") + (inList ? "" : " · in use, not in list") });
+        var pos = stored.indexOf(v);
+        function move(d) {
+          var Lo = optList(key), i = Lo.indexOf(v), j = i + d;
+          if (i < 0 || j < 0 || j >= Lo.length) return;
+          Lo.splice(j, 0, Lo.splice(i, 1)[0]); changed(); render();
+        }
+        sec.appendChild(el("div", { class: "ed-row ed-optrow" }, [
+          el("label", null, [info, inp]),
+          el("div", { class: "ed-seg" }, [
+            pos > 0 ? el("button", { type: "button", class: "ed-btn small", title: "Move up", onclick: function () { move(-1); } }, ["↑"]) : null,
+            pos >= 0 && pos < stored.length - 1 ? el("button", { type: "button", class: "ed-btn small", title: "Move down", onclick: function () { move(1); } }, ["↓"]) : null,
+            inList ? null : el("button", { type: "button", class: "ed-btn small", onclick: function () { addOption(key, v); render(); } }, ["Keep in list"]),
+            el("button", { type: "button", class: "ed-btn small danger", onclick: function () {
+              var msg = "Remove “" + v + "” from " + L[1] + "?";
+              if (used) msg += "\n\nIt is used " + used + " time(s). OK = also clear it there (the products stay, only this value is emptied)\nCancel = keep everything as it is";
+              if (!confirm(msg)) return;
+              var Lo = optList(key), i = Lo.indexOf(v); if (i >= 0) Lo.splice(i, 1);
+              if (used) replaceEverywhere(key, v, null);
+              changed(); render();
+            } }, ["Remove"])
+          ])
+        ]));
+      });
+      sec.appendChild(el("div", { class: "ed-actions" }, [el("button", { type: "button", class: "ed-btn", onclick: function () {
+        var nv = askNew(key); if (nv) render();
+      } }, ["+ ახალი / Add new"])]));
+      if (STAGE_LISTS.indexOf(key) >= 0) sec.appendChild(el("p", { class: "ed-help", text: "The order here is the order of the steps / stages on the site and in the dropdowns. Use ↑ ↓ to reorder." }));
+      box.appendChild(sec);
+    });
+    main.appendChild(box);
+  }
+
   function render() {
     var main = $("ed-main"); main.innerHTML = "";
     if (tab === "products") renderProducts(main);
     else if (tab === "projects") renderProjects(main);
+    else if (tab === "options") renderOptions(main);
     else renderItems(main);
   }
 

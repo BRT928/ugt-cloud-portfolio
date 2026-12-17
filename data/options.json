@@ -1,0 +1,126 @@
+{
+  "_about": "Dropdown choices for the editor (edit.html). New values added in the editor are saved here. Values already used in the data are always offered even if missing here.",
+  "stage": [
+    "Production",
+    "Pre-Production",
+    "Deployment",
+    "Development",
+    "Pre-Development",
+    "Wishlist",
+    "Pipeline",
+    "Terminated"
+  ],
+  "type": [
+    "Product",
+    "Sub-Prod",
+    "Project",
+    "Tools",
+    "Portal"
+  ],
+  "headProducts": [
+    "Universal Cloud",
+    "Public Cloud",
+    "Private Cloud",
+    "Colocation",
+    "SMB",
+    "Bare Metal",
+    "Standalone",
+    "Cross-portfolio"
+  ],
+  "group": [
+    "Cloud Platform",
+    "Dedicated Private Cloud",
+    "Network",
+    "Object Storages",
+    "VPS",
+    "Backup",
+    "UGT Cloud Connect",
+    "AI Tools",
+    "Block Storages",
+    "File Storages",
+    "Platform",
+    "Firewalls",
+    "GPUaaS",
+    "Colocation",
+    "DBaaS",
+    "Dedicated GPU Servers",
+    "Dedicated Servers",
+    "KaaS",
+    "Management",
+    "Topology"
+  ],
+  "cls": [
+    "Compute",
+    "Network",
+    "Backup",
+    "Storage",
+    "AI",
+    "Security",
+    "Database",
+    "Service",
+    "Colocation",
+    "Platform"
+  ],
+  "cpo": [
+    "TGA",
+    "GMA",
+    "GNA",
+    "LSK"
+  ],
+  "tpo": [
+    "SME",
+    "AJA",
+    "GBU",
+    "NME",
+    "VMD",
+    "ZAN",
+    "ZKU"
+  ],
+  "pddf": [
+    "HD",
+    "Discovery",
+    "Solution",
+    "Pilot"
+  ],
+  "whereUsed": [
+    "Everywhere, in every platform",
+    "Universal Cloud",
+    "Public Cloud",
+    "Private Cloud",
+    "Colocation",
+    "SMB",
+    "Bare Metal"
+  ],
+  "due": [
+    "2027 Q1",
+    "2026 Q4",
+    "2027 Q2",
+    "2028 Q1"
+  ],
+  "featureTags": [
+    "2min Prov",
+    "MAAS",
+    "opn sense",
+    "S3 Private GTW"
+  ],
+  "featureStage": [
+    "Idea",
+    "Planned",
+    "In development",
+    "Beta",
+    "Released"
+  ],
+  "featureOwner": [
+    "სოსო"
+  ],
+  "initiativeStage": [
+    "Idea",
+    "Evaluation",
+    "Approved",
+    "Rejected",
+    "Parked"
+  ],
+  "decision": [
+    "4+3 ზე გადასვლა , ყველაზე ეფექტურია ჩვენს სიტუაციაში"
+  ]
+}
