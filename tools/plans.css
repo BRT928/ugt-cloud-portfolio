@@ -120,3 +120,7 @@ input.ed-optinput:focus { outline:2px solid var(--accent); border-color:transpar
 input.ed-optinput { width:100%; max-width:26rem; }
 .ed-pencil-hint { position:absolute; right:.55rem; top:50%; transform:translateY(-50%); color:var(--muted); font-size:.85rem; pointer-events:none; }
 .ed-btn.small:disabled { opacity:.35; cursor:default; }
+.ed-qhint:empty { display:none; }
+.ed-qhint { flex-basis:100%; color:#7A5C0A; }
+.ed-quarter select.ed-qy { min-width:17.5rem; flex:0 1 17.5rem; }
+.ed-form label.ed-duewide { grid-column:span 2; }

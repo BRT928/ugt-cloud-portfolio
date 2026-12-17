@@ -381,6 +381,7 @@
 
   function quarterPicker(get, set, rerender) {
     var wrap = el("div", { class: "ed-quarter" });
+    if (rerender) setTimeout(function () { var lab = wrap.closest("label"); if (lab && lab.parentElement && lab.parentElement.classList.contains("ed-form")) lab.classList.add("ed-duewide"); }, 0);
     var v = get(), s = v === null || v === undefined ? "" : String(v);
     var qv = toQuarter(s);
     var unmapped = s.trim() !== "" && !qv;
@@ -390,17 +391,27 @@
     for (var y = now - 1; y <= now + 5; y++) years[y] = 1;
     choices("due").forEach(function (d) { var m = /^(\d{4}) Q[1-4]$/.exec(d); if (m) years[+m[1]] = 1; });
     if (qv) years[+qv.slice(0, 4)] = 1;
-    year.appendChild(el("option", { value: "" }, ["Year"]));
+    var NONE = "— თარიღის გარეშე / No date —";
+    if (unmapped) year.appendChild(el("option", { value: "__keep__", disabled: "disabled" }, ["ახლა / current: “" + s.trim() + "”"]));
+    year.appendChild(el("option", { value: "" }, [NONE]));
     Object.keys(years).map(Number).sort().forEach(function (yy) { year.appendChild(el("option", { value: String(yy) }, [String(yy)])); });
     q.appendChild(el("option", { value: "" }, ["Quarter"]));
     ["Q1", "Q2", "Q3", "Q4"].forEach(function (x) { q.appendChild(el("option", { value: x }, [x])); });
     if (qv) { year.value = qv.slice(0, 4); q.value = qv.slice(5); }
-    function upd() {
-      if (year.value && q.value) { var nv = year.value + " " + q.value; set(nv); addOption("due", nv); rerender && rerender(); }
-      else if (!year.value && !q.value) { set(null); rerender && rerender(); }
+    else if (unmapped) year.value = "__keep__";
+    else year.value = "";
+    var hint = el("span", { class: "ed-help ed-qhint" });
+    function upd(e) {
+      if (e && e.target === year && !year.value) q.value = "";          // "No date" chosen: reset the quarter too
+      if (year.value && year.value !== "__keep__" && q.value) { var nv = year.value + " " + q.value; set(nv); addOption("due", nv); rerender && rerender(); return; }
+      if (!year.value && !q.value) { set(null); rerender && rerender(); return; }
+      // only a year or only a quarter chosen: nothing is saved yet
+      var kept = qv ? qv : (unmapped ? "“" + s.trim() + "”" : null);
+      hint.textContent = (year.value && year.value !== "__keep__" ? "კვარტალიც აირჩიე / choose a quarter too" : "წელიც აირჩიე / choose a year too") +
+        (kept ? " — მანამდე რჩება / until then it stays " + kept : " — მანამდე თარიღის გარეშე / until then: no date");
     }
     year.addEventListener("change", upd); q.addEventListener("change", upd);
-    wrap.appendChild(year); wrap.appendChild(q);
+    wrap.appendChild(year); wrap.appendChild(q); wrap.appendChild(hint);
     if (qv && s !== qv) wrap.appendChild(el("span", { class: "ed-help", text: "saved as “" + s + "” → " + qv + " when changed" }));
     if (unmapped) wrap.appendChild(el("span", { class: "ed-keep", title: "Kept as written because it is not a clear quarter", text: "ახლა / current: “" + s + "”" }));
     return wrap;
