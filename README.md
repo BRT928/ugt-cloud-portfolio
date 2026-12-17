@@ -1,26 +1,33 @@
 # UGT Cloud Portfolio
 
-Static product portfolio site generated from `UGT_Product_Portfolio_2026.xlsx` (OneDrive).
+Product portfolio site: https://brt928.github.io/ugt-cloud-portfolio/
 
-## Live site
+**Since 17 Dec 2026 the site's `data/` files are the source of truth.** The portfolio is edited in the browser
+on the site itself. The Excel file `UGT_Product_Portfolio_2026.xlsx` no longer syncs to the site.
 
-https://brt928.github.io/ugt-cloud-portfolio/
+- Editor: https://brt928.github.io/ugt-cloud-portfolio/edit.html (sign in once with a fine-grained GitHub token
+  for `BRT928/ugt-cloud-portfolio` with **Contents: Read and write**; the token stays only in that browser)
+- Readiness overview: https://brt928.github.io/ugt-cloud-portfolio/readiness.html
 
-## Pages
+## Data
 
-- Overview — `/`
-- Products — `/products.html` (filters via query, e.g. `?due=2026+Q4`)
-- Platforms — `/platforms.html`
-- Roadmap — `/roadmap.html`
-- Owners — `/owners.html`, `/owner-TGA.html`, …
-- TGA & NNI / Status notes — `/status.html`
-- Legend — `/glossary.html`
-- Product detail — `/product-1.html`, …
+- `data/products.json` — the 2026 product register (all product fields)
+- `data/projects.json` — internal projects
+- `data/plans.json` — readiness checklist items, and per product (by line #) the checklist statuses, feature roadmap and initiatives
 
-## Rebuild
+Every save from the editor is a commit, so the history is in git.
 
-```bash
-python3 build.py
-```
+## Build and deploy
 
-Requires the Excel file at the workspace path (not committed). See `SYNC_STEPS.md` for auto-update from OneDrive.
+Every push to `main` runs `.github/workflows/pages.yml`: it validates `data/*.json`, runs
+`python3 tools/preview_build.py` and deploys the result (`_site/`) to GitHub Pages with GitHub Actions (~1 minute).
+GitHub Pages is served by **GitHub Actions**, not from the `docs/` folder any more. `docs/` is the old
+Excel-generated site, kept only for reference.
+
+Local build: `python3 tools/preview_build.py` (output in `_site/`).
+
+## Legacy Excel tooling (unused)
+
+`build.py`, `sync.py`, `state.json` and `SYNC_STEPS.md` belong to the old Excel → site sync. They are kept but not used.
+Do not run `sync.py --apply`: it would rebuild `docs/` from Excel and overwrite the docs in this repo.
+The pre-editor state of the site is tagged `pre-editor-backup`.

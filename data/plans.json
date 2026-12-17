@@ -1,0 +1,84 @@
+{
+  "_about": "Editable on the site (edit.html). checklist values: done | progress | missing. Items marked example:true are sample data, not real.",
+  "checklistItems": [
+    {
+      "id": "description",
+      "label": "Description"
+    },
+    {
+      "id": "documentation",
+      "label": "Documentation"
+    },
+    {
+      "id": "how-to",
+      "label": "How-to"
+    },
+    {
+      "id": "gtm",
+      "label": "Go-to-market strategy"
+    },
+    {
+      "id": "pricing",
+      "label": "Pricing"
+    },
+    {
+      "id": "sla",
+      "label": "SLA"
+    },
+    {
+      "id": "sales-materials",
+      "label": "Sales materials"
+    },
+    {
+      "id": "support",
+      "label": "Support process"
+    },
+    {
+      "id": "monitoring",
+      "label": "Monitoring"
+    }
+  ],
+  "products": {
+    "43": {
+      "checklist": {
+        "description": "done",
+        "pricing": "done",
+        "sla": "done",
+        "support": "done",
+        "monitoring": "done"
+      },
+      "features": [],
+      "initiatives": []
+    },
+    "48": {
+      "checklist": {
+        "description": "done",
+        "pricing": "done",
+        "monitoring": "done",
+        "support": "done",
+        "sla": "done",
+        "documentation": "done"
+      },
+      "features": [
+        {
+          "id": "f-mxrb90ccbpnk",
+          "title": "64კბ მდე და მეტამდეც დამრგვალების მოხერხება",
+          "stage": "Planned",
+          "owner": "სოსო",
+          "due": " 2027 Q1",
+          "note": ""
+        }
+      ],
+      "initiatives": [
+        {
+          "id": "i-mxrb7k2kqcye",
+          "title": "მეტი დაცვისთვის +3 ტექნოლოგიაზე გადასვლა",
+          "stage": "Approved",
+          "estimate": "",
+          "decision": "4+3 ზე გადასვლა , ყველაზე ეფექტურია ჩვენს სიტუაციაში",
+          "reason": ""
+        }
+      ]
+    }
+  }
+}

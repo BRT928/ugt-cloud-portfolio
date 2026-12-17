@@ -1,0 +1,46 @@
+
+      <p class="eyebrow">Editor</p>
+      <h1>Edit the portfolio</h1>
+      <p class="lede">Change products, internal projects, readiness checklists, features and initiatives here instead of Excel. Saving publishes to the site in about a minute.</p>
+      <div class="ed" id="ed">
+        <div class="panel ed-auth" id="ed-auth">
+          <div id="ed-auth-out">
+            <h2>Sign in to save</h2>
+            <p class="ed-help">Anyone can look around, but saving needs your GitHub token. It is stored only in this browser (localStorage) and is sent only to api.github.com.</p>
+            <div class="ed-actions">
+              <input type="password" id="ed-token" placeholder="github_pat_…" autocomplete="off" style="max-width:26rem"/>
+              <button type="button" class="ed-btn primary" id="ed-signin">Sign in</button>
+              <span class="msg" id="ed-auth-msg"></span>
+            </div>
+            <details>
+              <summary>როგორ შევქმნა ტოკენი (ერთხელ) · How to create the token</summary>
+              <ol class="ka">
+                <li>GitHub-ზე BRT928 ანგარიშით შესული, გახსენი <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> (Fine-grained token).</li>
+                <li><b>Token name:</b> მაგ. <code>UGT portfolio editor</code>. <b>Expiration:</b> აირჩიე ვადა (მაგ. 90 დღე ან 1 წელი); ვადის გასვლის მერე ახალს შექმნი და აქ ისევ ჩასვამ.</li>
+                <li><b>Resource owner:</b> <code>BRT928</code>.</li>
+                <li><b>Repository access:</b> „Only select repositories“ → აირჩიე <code>BRT928/ugt-cloud-portfolio</code> (თუ უკვე გაქვს საცდელი საიტის ტოკენი, დაამატე მას <code>BRT928/ugt-cloud-portfolio</code> — ორივე შეიძლება ერთად იყოს).</li>
+                <li><b>Permissions → Repository permissions → Contents:</b> „Read and write“. (Metadata: Read-only თავისით ჩაირთვება.) სხვა არაფერი ჩართო.</li>
+                <li>დააჭირე <b>Generate token</b> და დააკოპირე (იწყება <code>github_pat_</code>-ით).</li>
+                <li>ჩასვი ზემოთ ველში და დააჭირე <b>Sign in</b>. ტოკენი მხოლოდ ამ ბრაუზერში ინახება; <b>Sign out</b> მას წაშლის. ტოკენი არავის გაუგზავნო და ჩატშიც ნუ ჩასვამ.</li>
+              </ol>
+            </details>
+          </div>
+          <div id="ed-auth-in" class="ed-hidden">
+            <div class="ed-actions" style="margin-top:0">
+              <span class="msg">✓ Signed in as <strong id="ed-login"></strong> — you can save.</span>
+              <button type="button" class="ed-btn" id="ed-signout">Sign out</button>
+            </div>
+          </div>
+        </div>
+        <div class="ed-savebar">
+          <span class="msg" id="ed-msg">Loading data…</span>
+          <button type="button" class="ed-btn" id="ed-discard" disabled>Discard changes</button>
+          <button type="button" class="ed-btn primary" id="ed-save" disabled>Save</button>
+        </div>
+        <div class="ed-tabs" role="tablist">
+          <button type="button" class="chip active" data-tab="products">Products</button>
+          <button type="button" class="chip" data-tab="projects">Internal projects</button>
+          <button type="button" class="chip" data-tab="items">Checklist items</button>
+        </div>
+        <div id="ed-main"></div>
+      </div>

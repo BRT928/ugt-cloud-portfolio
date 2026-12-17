@@ -1,60 +1,28 @@
-# Portfolio auto-sync procedure
+# Portfolio data — source of truth (updated 17 Dec 2026)
 
-The Excel source lives in Tornike’s OneDrive. **OneDrive access is MCP-only** — shell scripts cannot call it. A Grok Bot / agent run must perform the MCP steps, then the shell steps.
+**The site's `data/` files in `BRT928/ugt-cloud-portfolio` are now the source of truth.**
+Tornike edits the portfolio in the browser at https://brt928.github.io/ugt-cloud-portfolio/edit.html.
+Each save commits `data/products.json`, `data/projects.json` and/or `data/plans.json`, and the GitHub Action
+`.github/workflows/pages.yml` rebuilds and deploys the site (GitHub Pages source: GitHub Actions).
 
-## Constants
+**Excel no longer syncs.** The daily Excel → live site sync is paused and must stay off: running
+`sync.py --apply` / `--force-apply` would rebuild `docs/` from the Excel and overwrite files in the repo.
+`sync.py` is left in place but unused. Do not download the Excel for syncing.
 
-| Key | Value |
-|-----|-------|
-| MCP namespace | `user-Onedrive--tornike-gabunia-ugt-ge` (**never** `user-Onedrive`) |
-| Item id | `01DXQX44UQPCQGPFTZKZBJ3BMECRZ5LYJJ` |
-| Drive id (informational) | `b!cwg0GibUcUyEKhWHfrabaLX1nUASQu9Kn9ssh5ENp20YI8iuV0_XRLZducsbgBhr` |
-| Local Excel | `/workspace/ugt-portfolio/UGT_Product_Portfolio_2026.xlsx` |
-| State file | `/workspace/ugt-portfolio/state.json` |
-| Repo | `/workspace/ugt-portfolio/repo` → `BRT928/ugt-cloud-portfolio` |
-| Sheet | `UGT Product Portfolio ALL` |
+If a question needs the current portfolio data, read `data/products.json`, `data/projects.json` and
+`data/plans.json` from the repo (or `git pull` the local clone `/workspace/ugt-portfolio/repo`).
 
-## Step A — MCP: cheap change check
+Site rules still apply: show the register product name (not the portal name), spell "Standard" not "Standart",
+internal projects in their own section, stage colours follow the Excel hues softened, all filters use the same button style.
+Never commit the .xlsx or any token.
 
-1. `CallDynamicTool` / `get_drive_item`  
-   - namespace: `user-Onedrive--tornike-gabunia-ugt-ge`  
-   - arguments: `{ "itemId": "01DXQX44UQPCQGPFTZKZBJ3BMECRZ5LYJJ", "select": "id,name,size,eTag,cTag,lastModifiedDateTime" }`
-2. Write the JSON response to e.g. `/tmp/ugt-drive-item.json`.
-3. Shell: `python3 /workspace/ugt-portfolio/sync.py --meta /tmp/ugt-drive-item.json --check-only`  
-   - Prints `NO_CHANGE` → stop.  
-   - Prints `CHANGED` (+ summary) → continue.
+Rollback to the pre-editor site: see the tag `pre-editor-backup` (commit 7222d5a); Pages must also be switched back to
+"Deploy from a branch: main /docs".
 
-## Step B — MCP: download if changed
+---
 
-4. Built-in `DownloadFile`:  
-   - `connection`: `user-Onedrive--tornike-gabunia-ugt-ge`  
-   - `source.fileId`: `01DXQX44UQPCQGPFTZKZBJ3BMECRZ5LYJJ`  
-   - `destination.path`: `/workspace/ugt-portfolio/UGT_Product_Portfolio_2026.xlsx`
+## Old procedure (Excel → site), kept for reference only — do not use
 
-## Step C — Shell: rebuild, commit, push
-
-5. `python3 /workspace/ugt-portfolio/sync.py --meta /tmp/ugt-drive-item.json --apply`  
-   This will:
-   - Update `state.json` with new eTag / cTag / lastModifiedDateTime
-   - Run `build.py` → refresh `docs/` and `products.json`
-   - Diff previous vs new `products.json` (added / removed / field changes)
-   - rsync `docs/` + tooling into `repo/`, commit, `git push`
-   - Print the change summary
-
-## Forced rebuild (no OneDrive)
-
-`python3 /workspace/ugt-portfolio/sync.py --force-apply`
-
-## Notes
-
-- Do **not** commit the `.xlsx` or any tokens (see `.gitignore`).
-- GitHub Pages serves from `/docs` on `main`.
-- Live site: https://brt928.github.io/ugt-cloud-portfolio/
-
-
-## Sheets consumed
-
-- `UGT Product Portfolio ALL` — primary product register (66 lines)
-- `TGA & NNI` — status updates (Georgian notes) and “where can it be used”; matched to ALL by product name + head product (+ technology for duplicates). Unmatched / orphan status rows still appear on `/status.html`.
-
-Build outputs `products.json` (with `statusUpdate` / `whereUsed` when matched) and `tga_nni.json`.
+The Excel source lived in Tornike's OneDrive (MCP namespace `user-Onedrive--tornike-gabunia-ugt-ge`,
+item `01DXQX44UQPCQGPFTZKZBJ3BMECRZ5LYJJ`). The routine checked its metadata with `sync.py --check-only`,
+downloaded it when changed, and ran `sync.py --apply`, which rebuilt `docs/` and pushed. GitHub Pages then served `/docs` on `main`.
