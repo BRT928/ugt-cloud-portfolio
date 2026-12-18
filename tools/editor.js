@@ -945,7 +945,7 @@
     var MODE_KEY = "ugt-table-edit-off";
     var on = true;
     try { on = localStorage.getItem(MODE_KEY) !== "1"; } catch (e) {}
-    var bar = null, msgEl = null, countEl = null, editing = null, loaded = false, scanTimer = null;
+    var bar = null, fab = null, msgEl = null, countEl = null, editing = null, loaded = false, scanTimer = null;
     var COLS = {
       "product": ["product", "text"], "project": ["product", "text"], "type": ["type", "select", "type"],
       "description": ["description", "area"], "category": ["group", "select", "group"], "class": ["cls", "select", "cls"],
@@ -1113,6 +1113,10 @@
       var tg = bar.querySelector(".te-toggle");
       tg.textContent = on ? "Editing: on" : "Editing: off";
       tg.setAttribute("aria-pressed", on ? "true" : "false");
+      // editing off and nothing unsaved: collapse the bar to a small ✎ button
+      var collapsed = !on && !pend;
+      bar.classList.toggle("te-collapsed", collapsed);
+      if (fab) fab.hidden = !collapsed;
     }
     window.UGT_TABLE_REFRESH = refresh;
     window.UGT_TABLE_RENDER = function () { closeEdit(false); paint(); };
@@ -1150,6 +1154,14 @@
       bar.appendChild(el("a", { class: "te-link", href: "edit.html" }, ["Full editor ↗"]));
       bar.appendChild(toggle); bar.appendChild(discard); bar.appendChild(save);
       document.body.appendChild(bar);
+      fab = el("button", { type: "button", class: "te-fab", title: "✎ რედაქტირება / Edit", "aria-label": "✎ რედაქტირება / Edit", hidden: true }, ["✎"]);
+      fab.addEventListener("click", function () {
+        on = true;
+        try { localStorage.setItem(MODE_KEY, "0"); } catch (e) {}
+        document.body.classList.add("te-on");
+        paint();
+      });
+      document.body.appendChild(fab);
       document.body.classList.toggle("te-on", on);
     }
 

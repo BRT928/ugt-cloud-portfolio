@@ -148,3 +148,8 @@ td.te-editing .ed-quarter select.ed-qy { min-width:0; flex:1 1 100%; }
 td.te-editing .ed-heads { max-width:22rem; }
 .te-hint { font-size:.68rem; color:var(--muted); font-weight:400; text-transform:none; letter-spacing:0; }
 @media (max-width: 900px) { .te-bar { flex-wrap:wrap; } }
+/* editing off: the bar collapses to a small ✎ button in the bottom-right corner */
+.te-bar.te-collapsed { display:none; }
+.te-fab { position:fixed; right:.9rem; bottom:.9rem; z-index:40; width:2.3rem; height:2.3rem; border-radius:50%; border:1px solid var(--border); background:#fff; color:var(--accent); font-size:1rem; line-height:1; cursor:pointer; box-shadow:0 4px 14px rgba(21,32,51,.14); opacity:.8; }
+.te-fab:hover, .te-fab:focus-visible { opacity:1; border-color:var(--accent); background:var(--secondary); }
+.te-fab[hidden] { display:none; }
